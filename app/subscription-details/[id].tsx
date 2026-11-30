@@ -39,7 +39,7 @@ import { Category3DIcon } from '@/components/Category3DIcon';
 import { AccountPickerModal } from '@/components/AccountPickerModal';
 import { AccountSelectCard } from '@/components/AccountSelectCard';
 import { CircularProgress3DIcon } from '@/components/FolderDetailsCard';
-import { advanceDateByCycle } from '@/lib/finance';
+import { advanceDateByCycle, getEffectiveSubscriptionNextPaymentDate } from '@/lib/finance';
 import { formatIndianAmount, parseIndianAmount } from '@/utils/formatters';
 
 type ScheduleTab = 'upcoming' | 'paid';
@@ -101,12 +101,17 @@ export function SubscriptionDetailsContent({ subscriptionId, onBack }: Subscript
   const [selectedAccountId, setSelectedAccountId] = useState('');
   const [showAccountSelector, setShowAccountSelector] = useState(false);
 
+  const effectiveNextPaymentDate = useMemo(() => {
+    if (!subscription) return '';
+    return getEffectiveSubscriptionNextPaymentDate(subscription, subscriptionPayments);
+  }, [subscription, subscriptionPayments]);
+
   // Next renewal info
   const nextDueDateInfo = useMemo(() => {
-    if (!subscription || !subscription.isActive) return null;
+    if (!subscription || !subscription.isActive || !effectiveNextPaymentDate) return null;
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const nextDue = new Date(subscription.nextPaymentDate);
+    const nextDue = new Date(effectiveNextPaymentDate);
     nextDue.setHours(0, 0, 0, 0);
     const diffDays = Math.ceil((nextDue.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
     return {
@@ -115,8 +120,9 @@ export function SubscriptionDetailsContent({ subscriptionId, onBack }: Subscript
       fullFormatted: nextDue.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
       daysLeft: diffDays,
       isDueSoon: diffDays >= 0 && diffDays <= 3,
+      isOverdue: diffDays < 0,
     };
-  }, [subscription]);
+  }, [subscription, effectiveNextPaymentDate]);
 
 interface ScheduleRow {
   id: string;
@@ -145,8 +151,8 @@ interface ScheduleRow {
 
     // Generate upcoming projections if active
     const projectedRows: ScheduleRow[] = [];
-    if (subscription.isActive) {
-      let currDate = subscription.nextPaymentDate;
+    if (subscription.isActive && effectiveNextPaymentDate) {
+      let currDate = effectiveNextPaymentDate;
       const count =
         subscription.billingCycle === 'weekly'
           ? 8
@@ -170,7 +176,7 @@ interface ScheduleRow {
     }
 
     return [...pastRows.reverse(), ...projectedRows];
-  }, [subscription, payments]);
+  }, [subscription, payments, effectiveNextPaymentDate]);
 
   // Upcoming count
   const upcomingCount = useMemo(() => {
@@ -535,11 +541,23 @@ interface ScheduleRow {
             <ThemedText
               style={[
                 styles.heroRowValue,
-                { color: nextDueDateInfo?.isDueSoon ? '#FF9500' : currColors.text },
+                {
+                  color: nextDueDateInfo?.isOverdue
+                    ? '#FF3B30'
+                    : nextDueDateInfo?.isDueSoon
+                    ? '#FF9500'
+                    : currColors.text,
+                },
               ]}
             >
               {nextDueDateInfo
-                ? `${nextDueDateInfo.dateFormatted} (${nextDueDateInfo.daysLeft > 0 ? `in ${nextDueDateInfo.daysLeft}d` : 'Today'})`
+                ? `${nextDueDateInfo.dateFormatted} (${
+                    nextDueDateInfo.daysLeft > 0
+                      ? `in ${nextDueDateInfo.daysLeft}d`
+                      : nextDueDateInfo.daysLeft === 0
+                      ? 'Today'
+                      : `${Math.abs(nextDueDateInfo.daysLeft)}d overdue`
+                  })`
                 : 'Cancelled'}
             </ThemedText>
           </View>

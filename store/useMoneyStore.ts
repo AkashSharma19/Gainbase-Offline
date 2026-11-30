@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { Account, MoneyTransaction, Loan, EMIPayment, Budget, AccountType, Subscription, SubscriptionPayment } from '../types/money';
 import { usePortfolioStore } from './usePortfolioStore';
-import { advanceDateByCycle, getEffectiveLoanOutstanding } from '@/lib/finance';
+import { advanceDateByCycle, stepBackDateByCycle, getEffectiveLoanOutstanding, getEffectiveSubscriptionNextPaymentDate } from '@/lib/finance';
 
 interface MoneyState {
   accounts: Account[];
@@ -304,25 +304,12 @@ export const useMoneyStore = create<MoneyState>()(
             updatedSubPayments = state.subscriptionPayments.filter((p) => p.id !== matchedSubPayment!.id);
             updatedSubscriptions = state.subscriptions.map((sub) => {
               if (sub.id === matchedSubPayment!.subscriptionId) {
-                const nextDate = new Date(sub.nextPaymentDate);
-                const prevDate = new Date(nextDate);
-                const targetDay = prevDate.getDate();
-                if (sub.billingCycle === 'weekly') {
-                  prevDate.setDate(prevDate.getDate() - 7);
-                } else if (sub.billingCycle === 'monthly') {
-                  prevDate.setDate(1);
-                  prevDate.setMonth(prevDate.getMonth() - 1);
-                  const maxDays = new Date(prevDate.getFullYear(), prevDate.getMonth() + 1, 0).getDate();
-                  prevDate.setDate(Math.min(targetDay, maxDays));
-                } else if (sub.billingCycle === 'quarterly') {
-                  prevDate.setDate(1);
-                  prevDate.setMonth(prevDate.getMonth() - 3);
-                  const maxDays = new Date(prevDate.getFullYear(), prevDate.getMonth() + 1, 0).getDate();
-                  prevDate.setDate(Math.min(targetDay, maxDays));
-                } else if (sub.billingCycle === 'yearly') {
-                  prevDate.setFullYear(prevDate.getFullYear() - 1);
-                }
-                return { ...sub, nextPaymentDate: prevDate.toISOString(), updatedAt: new Date().toISOString() };
+                const effectiveNext = getEffectiveSubscriptionNextPaymentDate(sub, state.subscriptionPayments);
+                return {
+                  ...sub,
+                  nextPaymentDate: stepBackDateByCycle(effectiveNext, sub.billingCycle),
+                  updatedAt: new Date().toISOString(),
+                };
               }
               return sub;
             });
@@ -489,10 +476,28 @@ export const useMoneyStore = create<MoneyState>()(
         }),
       addSubscriptionPayment: (payment) => {
         set((state) => {
+          const nowIso = new Date().toISOString();
           const updatedSubs = state.subscriptions.map((sub) => {
             if (sub.id === payment.subscriptionId) {
-              const newNextIso = advanceDateByCycle(sub.nextPaymentDate, sub.billingCycle);
-              return { ...sub, nextPaymentDate: newNextIso };
+              const effectiveBase = getEffectiveSubscriptionNextPaymentDate(sub, state.subscriptionPayments);
+              let newNextIso = advanceDateByCycle(effectiveBase, sub.billingCycle);
+              if (payment.status === 'paid' || !payment.status) {
+                const payDate = new Date(payment.date);
+                if (!isNaN(payDate.getTime())) {
+                  payDate.setHours(0, 0, 0, 0);
+                  let nextDue = new Date(newNextIso);
+                  let iterations = 0;
+                  while (!isNaN(nextDue.getTime()) && iterations < 100) {
+                    const nextDay = new Date(nextDue);
+                    nextDay.setHours(0, 0, 0, 0);
+                    if (nextDay.getTime() > payDate.getTime()) break;
+                    newNextIso = advanceDateByCycle(newNextIso, sub.billingCycle);
+                    nextDue = new Date(newNextIso);
+                    iterations++;
+                  }
+                }
+              }
+              return { ...sub, nextPaymentDate: newNextIso, updatedAt: nowIso };
             }
             return sub;
           });
@@ -509,24 +514,12 @@ export const useMoneyStore = create<MoneyState>()(
 
           const updatedSubscriptions = state.subscriptions.map((sub) => {
             if (sub.id === payment.subscriptionId) {
-              const prevDate = new Date(sub.nextPaymentDate);
-              const targetDay = prevDate.getDate();
-              if (sub.billingCycle === 'weekly') {
-                prevDate.setDate(prevDate.getDate() - 7);
-              } else if (sub.billingCycle === 'monthly') {
-                prevDate.setDate(1);
-                prevDate.setMonth(prevDate.getMonth() - 1);
-                const maxDays = new Date(prevDate.getFullYear(), prevDate.getMonth() + 1, 0).getDate();
-                prevDate.setDate(Math.min(targetDay, maxDays));
-              } else if (sub.billingCycle === 'quarterly') {
-                prevDate.setDate(1);
-                prevDate.setMonth(prevDate.getMonth() - 3);
-                const maxDays = new Date(prevDate.getFullYear(), prevDate.getMonth() + 1, 0).getDate();
-                prevDate.setDate(Math.min(targetDay, maxDays));
-              } else if (sub.billingCycle === 'yearly') {
-                prevDate.setFullYear(prevDate.getFullYear() - 1);
-              }
-              return { ...sub, nextPaymentDate: prevDate.toISOString(), updatedAt: new Date().toISOString() };
+              const effectiveNext = getEffectiveSubscriptionNextPaymentDate(sub, state.subscriptionPayments);
+              return {
+                ...sub,
+                nextPaymentDate: stepBackDateByCycle(effectiveNext, sub.billingCycle),
+                updatedAt: new Date().toISOString(),
+              };
             }
             return sub;
           });

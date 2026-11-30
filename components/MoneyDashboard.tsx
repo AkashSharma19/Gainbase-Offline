@@ -48,7 +48,7 @@ import { useMoneyStore } from '../store/useMoneyStore';
 import { usePortfolioStore } from '../store/usePortfolioStore';
 import { MoneyTransaction } from '../types/money';
 import { MoneyActivityCalendar } from './MoneyActivityCalendar';
-import { getNextLoanDuePayment, getEffectiveLoanOutstanding } from '../lib/finance';
+import { getNextLoanDuePayment, getEffectiveLoanOutstanding, getEffectiveSubscriptionNextPaymentDate } from '../lib/finance';
 import { getTicketCardPath } from '../constants/folderTheme';
 
 const getSubscriptionIcon = (logoName: string | undefined) => {
@@ -176,6 +176,7 @@ export function MoneyDashboard() {
     loans,
     subscriptions,
     emiPayments,
+    subscriptionPayments = [],
     budgets,
     getNetWorth,
     getMonthlyEMIBurden,
@@ -249,7 +250,8 @@ export function MoneyDashboard() {
     // 2. Process active subscriptions
     subscriptions.forEach((sub) => {
       if (sub.isActive && sub.amount > 0 && sub.nextPaymentDate) {
-        const nextDue = new Date(sub.nextPaymentDate);
+        const effectiveNextIso = getEffectiveSubscriptionNextPaymentDate(sub, subscriptionPayments);
+        const nextDue = new Date(effectiveNextIso);
         if (nextDue >= thirtyDaysAgo && nextDue <= fourteenDaysLater) {
           list.push({
             id: `sub-${sub.id}`,
@@ -268,7 +270,7 @@ export function MoneyDashboard() {
 
     // Sort chronologically
     return list.sort((a, b) => a.date.getTime() - b.date.getTime());
-  }, [loans, subscriptions, emiPayments]);
+  }, [loans, subscriptions, emiPayments, subscriptionPayments]);
 
 
   // Monthly income/expense computations

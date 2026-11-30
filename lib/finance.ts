@@ -323,6 +323,92 @@ export function advanceDateByCycle(dateStr: string, cycle: 'weekly' | 'monthly' 
   return d.toISOString();
 }
 
+export function stepBackDateByCycle(dateStr: string, cycle: 'weekly' | 'monthly' | 'quarterly' | 'yearly'): string {
+  const prevDate = new Date(dateStr);
+  const targetDay = prevDate.getDate();
+  if (cycle === 'weekly') {
+    prevDate.setDate(prevDate.getDate() - 7);
+  } else if (cycle === 'monthly') {
+    prevDate.setDate(1);
+    prevDate.setMonth(prevDate.getMonth() - 1);
+    const maxDays = new Date(prevDate.getFullYear(), prevDate.getMonth() + 1, 0).getDate();
+    prevDate.setDate(Math.min(targetDay, maxDays));
+  } else if (cycle === 'quarterly') {
+    prevDate.setDate(1);
+    prevDate.setMonth(prevDate.getMonth() - 3);
+    const maxDays = new Date(prevDate.getFullYear(), prevDate.getMonth() + 1, 0).getDate();
+    prevDate.setDate(Math.min(targetDay, maxDays));
+  } else if (cycle === 'yearly') {
+    prevDate.setFullYear(prevDate.getFullYear() - 1);
+  }
+  return prevDate.toISOString();
+}
+
+/**
+ * Reconciles a subscription's nextPaymentDate against logged paid subscriptionPayments.
+ * Ensures that if a payment was logged on or after the recorded nextPaymentDate
+ * (e.g. if a sync reverted nextPaymentDate), the effective next renewal advances past it.
+ */
+export function getEffectiveSubscriptionNextPaymentDate(
+  subscription: {
+    id: string;
+    nextPaymentDate: string;
+    billingCycle: 'weekly' | 'monthly' | 'quarterly' | 'yearly';
+  },
+  subscriptionPayments: Array<{
+    subscriptionId: string;
+    date: string;
+    status?: 'paid' | 'upcoming' | 'missed';
+  }> = []
+): string {
+  if (!subscription?.nextPaymentDate) {
+    return subscription?.nextPaymentDate || new Date().toISOString();
+  }
+
+  const paidPayments = subscriptionPayments.filter(
+    (p) => p.subscriptionId === subscription.id && (p.status === 'paid' || !p.status)
+  );
+  if (paidPayments.length === 0) {
+    return subscription.nextPaymentDate;
+  }
+
+  let latestPaidTime = -Infinity;
+  for (const p of paidPayments) {
+    const d = new Date(p.date);
+    if (!isNaN(d.getTime())) {
+      d.setHours(0, 0, 0, 0);
+      if (d.getTime() > latestPaidTime) {
+        latestPaidTime = d.getTime();
+      }
+    }
+  }
+  if (!isFinite(latestPaidTime)) {
+    return subscription.nextPaymentDate;
+  }
+
+  let nextDateStr = subscription.nextPaymentDate;
+  let nextDue = new Date(nextDateStr);
+  if (isNaN(nextDue.getTime())) {
+    return subscription.nextPaymentDate;
+  }
+
+  const startOfDay = (dt: Date) => {
+    const c = new Date(dt);
+    c.setHours(0, 0, 0, 0);
+    return c.getTime();
+  };
+
+  let iterations = 0;
+  while (startOfDay(nextDue) <= latestPaidTime && iterations < 100) {
+    nextDateStr = advanceDateByCycle(nextDateStr, subscription.billingCycle);
+    nextDue = new Date(nextDateStr);
+    if (isNaN(nextDue.getTime())) break;
+    iterations++;
+  }
+
+  return nextDateStr;
+}
+
 /**
  * Calculates the next due payment date for a loan based on cumulative payments and monthly advance credits.
  * Handles multiple payments in the same month and rolling advance installments.
