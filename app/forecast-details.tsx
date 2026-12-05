@@ -309,8 +309,7 @@ export default function ForecastDetailsScreen() {
         <View style={styles.disclaimerBox}>
           <Calculator size={14} color={c.textSecondary} />
           <ThemedText style={[styles.disclaimerText, { color: c.textSecondary }]}>
-            Calculations are based on monthly compounding. Goal ETA assumes returns align with your Base scenario. 
-            Past performance is not a guarantee of future returns.
+            Monthly compounding at Base rate. Past performance does not guarantee future returns.
           </ThemedText>
         </View>
       </ScrollView>

@@ -1,55 +1,42 @@
-import React, { useMemo, useState } from 'react';
-import {
-  StyleSheet,
-  View,
-  ScrollView,
-  TouchableOpacity,
-  Dimensions,
-} from 'react-native';
-import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { Svg, Circle, Path, Line } from 'react-native-svg';
+import { useRouter } from 'expo-router';
 import {
-  CreditCard,
-  Landmark,
-  PiggyBank,
-  ArrowRightLeft,
   ArrowRight,
-  Wallet,
-  Activity,
-  Calendar,
-  Info,
-  Layers,
+  ChevronRight,
+  Cloud,
   Eye,
   EyeOff,
-  PieChart,
-  ArrowDownLeft,
-  ArrowUpRight,
-  ChevronRight,
-  Repeat,
-  Tv,
-  Music,
-  Youtube,
-  ShoppingBag,
-  Cloud,
   Gamepad2,
+  Layers,
+  Music,
+  PieChart,
+  Repeat,
+  ShoppingBag,
   Sparkles,
-  TrendingUp,
-  Target,
+  Tv,
+  Youtube
 } from 'lucide-react-native';
+import { useMemo, useState } from 'react';
+import {
+  Dimensions,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { Circle, Line, Path, Svg } from 'react-native-svg';
 
-import { ThemedText } from './ThemedText';
-import { CategoryIcon } from './CategoryIcon';
-import { Category3DIcon } from './Category3DIcon';
 import { LOAN_3D_ICON_MAP } from '../constants/Category3DIcons';
-import { useColorScheme } from './useColorScheme';
 import Colors from '../constants/Colors';
+import { getTicketCardPath } from '../constants/folderTheme';
+import { getEffectiveLoanOutstanding, getEffectiveSubscriptionNextPaymentDate, getNextLoanDuePayment } from '../lib/finance';
 import { useMoneyStore } from '../store/useMoneyStore';
 import { usePortfolioStore } from '../store/usePortfolioStore';
 import { MoneyTransaction } from '../types/money';
+import { Category3DIcon } from './Category3DIcon';
 import { MoneyActivityCalendar } from './MoneyActivityCalendar';
-import { getNextLoanDuePayment, getEffectiveLoanOutstanding, getEffectiveSubscriptionNextPaymentDate } from '../lib/finance';
-import { getTicketCardPath } from '../constants/folderTheme';
+import { ThemedText } from './ThemedText';
+import { useColorScheme } from './useColorScheme';
 
 const getSubscriptionIcon = (logoName: string | undefined) => {
   switch (logoName) {
@@ -204,7 +191,7 @@ export function MoneyDashboard() {
     const today = new Date();
     const fourteenDaysLater = new Date(today.getTime() + 14 * 24 * 60 * 60 * 1000);
     const thirtyDaysAgo = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
-    
+
     fourteenDaysLater.setHours(23, 59, 59, 999);
     thirtyDaysAgo.setHours(0, 0, 0, 0);
     today.setHours(0, 0, 0, 0);
@@ -234,7 +221,7 @@ export function MoneyDashboard() {
           list.push({
             id: `emi-${loan.id}`,
             targetId: loan.id,
-            name: `${loan.name} EMI`,
+            name: loan.name,
             amount: loan.emiAmount,
             date: nextDue,
             type: 'emi',
@@ -437,7 +424,7 @@ export function MoneyDashboard() {
               }}
               numberOfLines={1}
             >
-              TOTAL NET WORTH
+              NET WORTH
             </ThemedText>
             <ThemedText
               style={{
@@ -504,7 +491,7 @@ export function MoneyDashboard() {
         >
           <View style={styles.heroRow}>
             <ThemedText style={[styles.heroRowLabel, { color: palette.sub }]}>
-              This month income
+              Income
             </ThemedText>
             <ThemedText style={[styles.heroRowValue, { color: '#34C759' }]}>
               {isPrivacyMode ? '••••••' : `+${formatAmount(monthlyStats.income)}`}
@@ -513,7 +500,7 @@ export function MoneyDashboard() {
 
           <View style={styles.heroRow}>
             <ThemedText style={[styles.heroRowLabel, { color: palette.sub }]}>
-              This month expenses
+              Expenses
             </ThemedText>
             <ThemedText style={[styles.heroRowValue, { color: '#FF3B30' }]}>
               {isPrivacyMode ? '••••••' : `-${formatAmount(monthlyStats.expense)} (${(monthlyStats.income > 0 ? (monthlyStats.expense / monthlyStats.income) * 100 : 0).toFixed(0)}%)`}
@@ -522,7 +509,7 @@ export function MoneyDashboard() {
 
           <View style={styles.heroRow}>
             <ThemedText style={[styles.heroRowLabel, { color: palette.sub }]}>
-              Monthly EMIs
+              EMIs
             </ThemedText>
             <ThemedText style={[styles.heroRowValue, { color: palette.text }]}>
               {isPrivacyMode ? '••••••' : `${formatAmount(monthlyEMIs)} (${(monthlyStats.income > 0 ? (monthlyEMIs / monthlyStats.income) * 100 : 0).toFixed(0)}%)`}
@@ -531,7 +518,7 @@ export function MoneyDashboard() {
 
           <View style={styles.heroRow}>
             <ThemedText style={[styles.heroRowLabel, { color: palette.sub }]}>
-              Monthly Subscriptions
+              Subscriptions
             </ThemedText>
             <ThemedText style={[styles.heroRowValue, { color: palette.text }]}>
               {isPrivacyMode ? '••••••' : `${formatAmount(monthlySubscriptions)} (${(monthlyStats.income > 0 ? (monthlySubscriptions / monthlyStats.income) * 100 : 0).toFixed(0)}%)`}
@@ -540,7 +527,7 @@ export function MoneyDashboard() {
 
           <View style={styles.heroRow}>
             <ThemedText style={[styles.heroRowLabel, { color: palette.sub }]}>
-              Savings rate
+              Savings
             </ThemedText>
             <ThemedText
               style={[
@@ -549,10 +536,10 @@ export function MoneyDashboard() {
                   color: isPrivacyMode
                     ? palette.text
                     : monthlyStats.savingsRate >= 20
-                    ? '#34C759'
-                    : monthlyStats.savingsRate > 0
-                    ? '#FF9500'
-                    : '#FF3B30',
+                      ? '#34C759'
+                      : monthlyStats.savingsRate > 0
+                        ? '#FF9500'
+                        : '#FF3B30',
                 },
               ]}
             >
@@ -562,7 +549,7 @@ export function MoneyDashboard() {
 
           <View style={styles.heroRow}>
             <ThemedText style={[styles.heroRowLabel, { color: palette.sub }]}>
-              Daily Burn Rate
+              Daily Burn
             </ThemedText>
             <ThemedText style={[styles.heroRowValue, { color: palette.text }]}>
               {isPrivacyMode ? '••••••' : `${formatAmount(monthlyStats.dailyBurnRate)}/day`}
@@ -571,7 +558,7 @@ export function MoneyDashboard() {
 
           <View style={[styles.heroRow, { marginBottom: 0 }]}>
             <ThemedText style={[styles.heroRowLabel, { color: palette.sub }]}>
-              Avg Daily Earning
+              Daily Earning
             </ThemedText>
             <ThemedText style={[styles.heroRowValue, { color: '#34C759' }]}>
               {isPrivacyMode ? '••••••' : `+${formatAmount(monthlyStats.avgDailyEarning)}/day`}
@@ -622,7 +609,7 @@ export function MoneyDashboard() {
                       color: currColors.textSecondary,
                     }}
                   >
-                    {upcomingPayments.length} due
+                    {upcomingPayments.length}
                   </ThemedText>
                 </View>
               </View>
@@ -646,119 +633,119 @@ export function MoneyDashboard() {
             </View>
 
             <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.upcomingScrollContent}
-              >
-                {upcomingPayments.map((payment) => {
-                  const iconName =
-                    payment.type === 'emi'
-                      ? payment.icon ||
-                        LOAN_3D_ICON_MAP[payment.loanType || ''] ||
-                        'loan'
-                      : payment.category || payment.name;
-                  const d1 = new Date(payment.date);
-                  d1.setHours(0, 0, 0, 0);
-                  const d2 = new Date();
-                  d2.setHours(0, 0, 0, 0);
-                  const diffDays = Math.round(
-                    (d1.getTime() - d2.getTime()) / (24 * 60 * 60 * 1000)
-                  );
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.upcomingScrollContent}
+            >
+              {upcomingPayments.map((payment) => {
+                const iconName =
+                  payment.type === 'emi'
+                    ? payment.icon ||
+                    LOAN_3D_ICON_MAP[payment.loanType || ''] ||
+                    'loan'
+                    : payment.category || payment.name;
+                const d1 = new Date(payment.date);
+                d1.setHours(0, 0, 0, 0);
+                const d2 = new Date();
+                d2.setHours(0, 0, 0, 0);
+                const diffDays = Math.round(
+                  (d1.getTime() - d2.getTime()) / (24 * 60 * 60 * 1000)
+                );
 
-                  let dueLabel = `${diffDays} days left`;
+                  let dueLabel = `${diffDays}d left`;
                   if (diffDays === 0) {
-                    dueLabel = 'Due today';
+                    dueLabel = 'Today';
                   } else if (diffDays === 1) {
-                    dueLabel = 'Due tomorrow';
+                    dueLabel = 'Tomorrow';
                   } else if (diffDays < 0) {
                     dueLabel = `${Math.abs(diffDays)}d overdue`;
                   }
 
-                  return (
-                    <TouchableOpacity
-                      key={payment.id}
-                      style={[
-                        styles.pastelBillCard,
-                        {
-                          backgroundColor: currColors.card,
-                          borderColor: currColors.border,
-                          borderWidth: 1,
-                        },
-                      ]}
-                      activeOpacity={0.82}
-                      onPress={() => {
-                        handleHaptic();
-                        if (payment.type === 'emi') {
-                          router.push(`/loan-details/${payment.targetId}`);
-                        } else {
-                          router.push(
-                            `/subscription-details/${payment.targetId}`
-                          );
-                        }
-                      }}
-                    >
-                      {/* Top Row: Icon (with Circular Progress for EMIs) + Amount & Due */}
-                      <View style={styles.pastelCardTop}>
-                        {payment.type === 'emi' ? (
-                          <CircularProgress3DIcon
-                            name={iconName}
-                            icon={payment.icon}
-                            progress={payment.progress ?? 0}
-                            color={currColors.tintMoney}
-                            size={36}
-                            iconSize={22}
-                          />
-                        ) : (
-                          <Category3DIcon
-                            name={iconName}
-                            icon={payment.logo}
-                            size={30}
-                          />
-                        )}
-                        <View style={styles.pastelCardAmountCol}>
-                          <ThemedText
-                            style={[
-                              styles.pastelCardAmount,
-                              { color: currColors.text },
-                            ]}
-                          >
-                            {isPrivacyMode
-                              ? '••••••'
-                              : formatAmount(payment.amount)}
-                          </ThemedText>
-                          <ThemedText
-                            style={[
-                              styles.pastelCardDueLabel,
-                              {
-                                color:
-                                  diffDays <= 1
-                                    ? diffDays < 0
-                                      ? '#FF3B30'
-                                      : '#FF9500'
-                                    : currColors.textSecondary,
-                              },
-                            ]}
-                            numberOfLines={1}
-                          >
-                            {dueLabel}
-                          </ThemedText>
-                        </View>
+                return (
+                  <TouchableOpacity
+                    key={payment.id}
+                    style={[
+                      styles.pastelBillCard,
+                      {
+                        backgroundColor: currColors.card,
+                        borderColor: currColors.border,
+                        borderWidth: 1,
+                      },
+                    ]}
+                    activeOpacity={0.82}
+                    onPress={() => {
+                      handleHaptic();
+                      if (payment.type === 'emi') {
+                        router.push(`/loan-details/${payment.targetId}`);
+                      } else {
+                        router.push(
+                          `/subscription-details/${payment.targetId}`
+                        );
+                      }
+                    }}
+                  >
+                    {/* Top Row: Icon (with Circular Progress for EMIs) + Amount & Due */}
+                    <View style={styles.pastelCardTop}>
+                      {payment.type === 'emi' ? (
+                        <CircularProgress3DIcon
+                          name={iconName}
+                          icon={payment.icon}
+                          progress={payment.progress ?? 0}
+                          color={currColors.tintMoney}
+                          size={36}
+                          iconSize={22}
+                        />
+                      ) : (
+                        <Category3DIcon
+                          name={iconName}
+                          icon={payment.logo}
+                          size={30}
+                        />
+                      )}
+                      <View style={styles.pastelCardAmountCol}>
+                        <ThemedText
+                          style={[
+                            styles.pastelCardAmount,
+                            { color: currColors.text },
+                          ]}
+                        >
+                          {isPrivacyMode
+                            ? '••••••'
+                            : formatAmount(payment.amount)}
+                        </ThemedText>
+                        <ThemedText
+                          style={[
+                            styles.pastelCardDueLabel,
+                            {
+                              color:
+                                diffDays <= 1
+                                  ? diffDays < 0
+                                    ? '#FF3B30'
+                                    : '#FF9500'
+                                  : currColors.textSecondary,
+                            },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {dueLabel}
+                        </ThemedText>
                       </View>
+                    </View>
 
-                      {/* Bottom: Service / Bill Name */}
-                      <ThemedText
-                        style={[
-                          styles.pastelCardName,
-                          { color: currColors.text },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {payment.name}
-                      </ThemedText>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
+                    {/* Bottom: Service / Bill Name */}
+                    <ThemedText
+                      style={[
+                        styles.pastelCardName,
+                        { color: currColors.text },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {payment.name}
+                    </ThemedText>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
           </View>
         ) : null}
 
@@ -846,7 +833,7 @@ export function MoneyDashboard() {
                       marginBottom: 10,
                     }}
                   >
-                    No transactions logged yet.
+                    No transactions yet
                   </ThemedText>
                   <TouchableOpacity
                     onPress={() => {
@@ -868,7 +855,7 @@ export function MoneyDashboard() {
                         fontFamily: 'Outfit_600SemiBold',
                       }}
                     >
-                      + Log First Transaction
+                      + Add Transaction
                     </ThemedText>
                   </TouchableOpacity>
                 </View>
@@ -910,27 +897,25 @@ export function MoneyDashboard() {
                     tx.note && tx.note.trim()
                       ? tx.note.trim()
                       : isTransfer
-                      ? 'Transfer'
-                      : tx.category;
+                        ? 'Transfer'
+                        : tx.category;
 
                   const secondarySubtitle =
                     tx.note && tx.note.trim()
-                      ? `${getRelativeDateLabel(tx.date)} • ${
-                          isTransfer
-                            ? `${account?.name || 'Account'} → ${toAccount?.name || 'Account'}`
-                            : tx.category
-                        }`
-                      : `${getRelativeDateLabel(tx.date)} • ${
-                          isTransfer
-                            ? `${account?.name || 'Account'} → ${toAccount?.name || 'Account'}`
-                            : account?.name || ''
-                        }`;
+                      ? `${getRelativeDateLabel(tx.date)} • ${isTransfer
+                        ? `${account?.name || 'Account'} → ${toAccount?.name || 'Account'}`
+                        : tx.category
+                      }`
+                      : `${getRelativeDateLabel(tx.date)} • ${isTransfer
+                        ? `${account?.name || 'Account'} → ${toAccount?.name || 'Account'}`
+                        : account?.name || ''
+                      }`;
 
                   const amountFormatted = isIncome
                     ? `+${formatAmount(tx.amount)}`
                     : isExpense
-                    ? `-${formatAmount(tx.amount)}`
-                    : formatAmount(tx.amount);
+                      ? `-${formatAmount(tx.amount)}`
+                      : formatAmount(tx.amount);
 
                   return (
                     <TouchableOpacity
@@ -982,8 +967,8 @@ export function MoneyDashboard() {
                               color: isIncome
                                 ? '#34C759'
                                 : isExpense
-                                ? currColors.text
-                                : '#0A84FF',
+                                  ? currColors.text
+                                  : '#0A84FF',
                             },
                           ]}
                         >

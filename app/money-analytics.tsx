@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   StyleSheet,
   View,
@@ -7,6 +7,16 @@ import {
   Dimensions,
   Modal,
 } from 'react-native';
+import Animated, {
+  Easing,
+  Extrapolation,
+  FadeIn,
+  interpolate,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { useRouter, Stack } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -82,9 +92,45 @@ type TimeFrame = 'month' | 'quarter' | 'year' | 'all';
 type AnalyticsTab = 'expense' | 'income' | 'surplus';
 type SortOption = 'amount' | 'name' | 'count';
 
+function AnimatedProgressBar({
+  percentage,
+  color,
+  trackColor,
+}: {
+  percentage: number;
+  color: string;
+  trackColor: string;
+}) {
+  const widthPct = useSharedValue(0);
+
+  useEffect(() => {
+    widthPct.value = withTiming(Math.max(0, Math.min(100, percentage)), {
+      duration: 260,
+      easing: Easing.out(Easing.cubic),
+    });
+  }, [percentage, widthPct]);
+
+  const fillStyle = useAnimatedStyle(() => ({
+    width: `${widthPct.value}%`,
+  }));
+
+  return (
+    <View style={[styles.contributionProgressBarContainer, { flex: 1, marginTop: 0, backgroundColor: trackColor }]}>
+      <Animated.View
+        style={[
+          styles.contributionProgressBarFill,
+          { backgroundColor: color },
+          fillStyle,
+        ]}
+      />
+    </View>
+  );
+}
+
 export default function MoneyAnalyticsScreen() {
   const router = useRouter();
   const colorScheme = useColorScheme() ?? 'dark';
+  const isDark = colorScheme === 'dark';
   const currColors = Colors[colorScheme];
 
   const { moneyTransactions, categoryMetadata } = useMoneyStore();
@@ -348,49 +394,107 @@ export default function MoneyAnalyticsScreen() {
     return activeList.length > 0 ? activeList : list.slice(6);
   }, [moneyTransactions]);
 
+  const scrollY = useSharedValue(0);
+  const scrollHandler = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      scrollY.value = event.contentOffset.y;
+    },
+  });
+  const headerDividerStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(scrollY.value, [4, 20], [0, 1], Extrapolation.CLAMP),
+  }));
+
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: currColors.background }]} edges={['top']}>
       <Stack.Screen options={{ headerShown: false }} />
 
-      {/* ─── Top Header ─── */}
+      {/* ─── Minimal Top Header ─── */}
       <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <BackButton />
-          <ThemedText type="semiBold" style={[styles.headerTitle, { color: currColors.text }]}>
-            Money Analytics
-          </ThemedText>
-        </View>
-        <TouchableOpacity
-          style={[styles.timeframePill, { backgroundColor: currColors.cardSecondary, borderColor: currColors.border }]}
-          onPress={() => {
-            handleHaptic();
-            setShowTimeframeModal(true);
-          }}
-          activeOpacity={0.7}
-          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-        >
-          <Calendar size={13} color="#00C9A7" />
-          <ThemedText style={[styles.timeframePillText, { color: currColors.text }]}>
-            {timeFrame.toUpperCase()}
-          </ThemedText>
-        </TouchableOpacity>
+        <BackButton />
+        <ThemedText type="semiBold" style={[styles.headerTitle, { color: currColors.text }]}>
+          Analytics
+        </ThemedText>
+        <View style={{ width: 38 }} />
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            {
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: StyleSheet.hairlineWidth,
+              backgroundColor: currColors.border,
+            },
+            headerDividerStyle,
+          ]}
+        />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} bounces={false}>
-        {/* ─── Period Navigator Banner (When Not All-Time) ─── */}
+      <Animated.ScrollView
+        onScroll={scrollHandler}
+        scrollEventThrottle={16}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+      >
+        {/* ─── Simple Inline Period Switcher (Month / Year / All) ─── */}
+        <View style={styles.periodPillsRow}>
+          {(
+            [
+              { id: 'month', label: 'Month' },
+              { id: 'year', label: 'Year' },
+              { id: 'all', label: 'All' },
+            ] as const
+          ).map((tf) => {
+            const isSelected = timeFrame === tf.id;
+            return (
+              <TouchableOpacity
+                key={tf.id}
+                onPress={() => {
+                  handleHaptic();
+                  setTimeFrame(tf.id);
+                  setFocusedCategory(null);
+                }}
+                activeOpacity={0.75}
+                style={[
+                  styles.periodPillBtn,
+                  {
+                    backgroundColor: isSelected
+                      ? isDark
+                        ? '#FFFFFF'
+                        : '#1C1917'
+                      : currColors.cardSecondary,
+                  },
+                ]}
+              >
+                <ThemedText
+                  style={{
+                    fontSize: 12.5,
+                    fontFamily: isSelected ? 'Outfit_600SemiBold' : 'Outfit_500Medium',
+                    color: isSelected
+                      ? isDark
+                        ? '#000000'
+                        : '#FFFFFF'
+                      : currColors.textSecondary,
+                  }}
+                >
+                  {tf.label}
+                </ThemedText>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {/* ─── Borderless Period Navigator ─── */}
         {timeFrame !== 'all' && (
-          <View style={[styles.periodNavigator, { backgroundColor: currColors.card, borderColor: currColors.border }]}>
+          <View style={styles.periodNavigator}>
             <TouchableOpacity onPress={handlePrevPeriod} style={styles.navArrowBtn} activeOpacity={0.7} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
               <ChevronLeft size={20} color={currColors.text} />
             </TouchableOpacity>
-            <View style={{ alignItems: 'center' }}>
-              <ThemedText type="semiBold" style={[styles.periodNavLabel, { color: currColors.text }]}>
-                {timeframeLabel}
-              </ThemedText>
-              <ThemedText style={[styles.periodNavSubtitle, { color: currColors.textSecondary }]}>
-                {overviewMetrics.txCount} {overviewMetrics.txCount === 1 ? 'transaction' : 'transactions'}
-              </ThemedText>
-            </View>
+            <ThemedText type="semiBold" style={[styles.periodNavLabel, { color: currColors.text }]}>
+              {timeframeLabel}
+            </ThemedText>
             <TouchableOpacity onPress={handleNextPeriod} style={styles.navArrowBtn} activeOpacity={0.7} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
               <ChevronRight size={20} color={currColors.text} />
             </TouchableOpacity>
@@ -398,7 +502,7 @@ export default function MoneyAnalyticsScreen() {
         )}
 
         {/* ─── 3 Simplified Primary Tabs (Expense / Income / Surplus) ─── */}
-        <View style={[styles.segmentedTabBar, { backgroundColor: currColors.card, borderColor: currColors.border }]}>
+        <View style={[styles.segmentedTabBar, { backgroundColor: currColors.card }]}>
           <TouchableOpacity
             style={[
               styles.segmentedTabBtn,
@@ -477,61 +581,31 @@ export default function MoneyAnalyticsScreen() {
 
         {/* ─── TAB 1 & 2: EXPENSE / INCOME BREAKDOWN ─── */}
         {(activeTab === 'expense' || activeTab === 'income') && (
-          <View>
-            {/* Header summary row & sort button */}
-            <View style={styles.subFilterRow}>
-              <View>
-                <ThemedText type="semiBold" style={{ fontSize: 18, color: activeTab === 'expense' ? '#FF3B30' : '#34C759' }}>
-                  {formatAmount(categoryData.totalAmount)}
-                </ThemedText>
-                <ThemedText style={{ fontSize: 11, fontFamily: 'Outfit_400Regular', color: currColors.textSecondary }}>
-                  {activeTab === 'expense' ? overviewMetrics.expenseCount : overviewMetrics.incomeCount}{' '}
-                  {(activeTab === 'expense' ? overviewMetrics.expenseCount : overviewMetrics.incomeCount) === 1
-                    ? 'transaction'
-                    : 'transactions'}
-                </ThemedText>
-              </View>
-
-              <TouchableOpacity
-                style={[styles.sortButton, { backgroundColor: currColors.cardSecondary, borderColor: currColors.border }]}
-                activeOpacity={0.7}
-                onPress={() => {
-                  handleHaptic();
-                  setSortBy(sortBy === 'amount' ? 'count' : sortBy === 'count' ? 'name' : 'amount');
-                }}
-              >
-                <ArrowUpDown size={12} color={currColors.textSecondary} />
-                <ThemedText style={[styles.sortButtonText, { color: currColors.textSecondary }]}>
-                  {sortBy === 'amount' ? 'By Amount' : sortBy === 'count' ? 'By Frequency' : 'A-Z'}
-                </ThemedText>
-              </TouchableOpacity>
-            </View>
-
-            {/* Category Ranking Grouped Card */}
-            <View style={styles.sectionHeaderMargin}>
-              <ThemedText style={[styles.sectionTitle, { color: currColors.textSecondary }]}>
-                {activeTab.toUpperCase()} BREAKDOWN
+          <Animated.View key={`${activeTab}-${timeFrame}-${timeframeLabel}`} entering={FadeIn.duration(160)}>
+            {/* Clean Hero Total */}
+            <View style={styles.heroTotalBox}>
+              <ThemedText type="semiBold" style={{ fontSize: 28, color: activeTab === 'expense' ? currColors.text : '#34C759' }}>
+                {formatAmount(categoryData.totalAmount)}
               </ThemedText>
             </View>
 
-            <View style={[styles.groupedListCard, { backgroundColor: currColors.card, borderColor: currColors.border }]}>
+            {/* Flat Borderless Category List */}
+            <View style={styles.flatListContainer}>
               {categoryData.list.length === 0 ? (
                 <View style={styles.emptyState}>
                   <ThemedText style={{ color: currColors.textSecondary, fontSize: 13, fontFamily: 'Outfit_400Regular' }}>
-                    No {activeTab} transactions recorded for this period.
+                    No {activeTab} transactions.
                   </ThemedText>
                 </View>
               ) : (
-                categoryData.list.map((item, index) => {
-                  const isLast = index === categoryData.list.length - 1;
+                categoryData.list.map((item) => {
                   const isFocused = focusedCategory === item.name;
                   return (
                     <TouchableOpacity
                       key={item.name}
                       style={[
                         styles.categoryRowItem,
-                        !isLast && { borderBottomWidth: 1, borderBottomColor: currColors.border },
-                        isFocused && { backgroundColor: `${item.color}14` },
+                        isFocused && { backgroundColor: `${item.color}14`, borderRadius: 12 },
                       ]}
                       activeOpacity={0.7}
                       onPress={() => {
@@ -554,112 +628,77 @@ export default function MoneyAnalyticsScreen() {
                           name={item.name}
                           icon={item.icon}
                           size={34}
-                          style={{ marginRight: 12 }}
+                          style={{ marginRight: 14 }}
                         />
                         <View style={styles.categoryInfo}>
-                          <ThemedText style={[styles.categoryName, { color: currColors.text }]} numberOfLines={1}>
-                            {item.name}
-                          </ThemedText>
-                          <ThemedText style={[styles.categorySub, { color: currColors.textSecondary }]}>
-                            {item.count} {item.count === 1 ? 'transaction' : 'transactions'}
-                          </ThemedText>
+                          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <ThemedText style={[styles.categoryName, { color: currColors.text, flex: 1, marginRight: 8 }]} numberOfLines={1}>
+                              {item.name}
+                            </ThemedText>
+                            <ThemedText type="semiBold" style={[styles.primaryValue, { color: currColors.text }]}>
+                              {formatAmount(item.amount)}
+                            </ThemedText>
+                          </View>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8, gap: 10 }}>
+                            <AnimatedProgressBar
+                              percentage={item.percentage}
+                              color={item.color}
+                              trackColor={currColors.cardSecondary}
+                            />
+                            <ThemedText style={[styles.secondaryValue, { color: currColors.textSecondary, marginTop: 0, width: 38, textAlign: 'right' }]}>
+                              {item.percentage.toFixed(0)}%
+                            </ThemedText>
+                          </View>
                         </View>
-
-                        <View style={styles.categoryValues}>
-                          <ThemedText type="semiBold" style={[styles.primaryValue, { color: currColors.text }]}>
-                            {item.percentage.toFixed(2)}%
-                          </ThemedText>
-                          <ThemedText style={[styles.secondaryValue, { color: currColors.textSecondary }]}>
-                            {formatAmount(item.amount)}
-                          </ThemedText>
-                        </View>
-                      </View>
-
-                      {/* Full-width Contribution Progress Bar matching analytics.tsx */}
-                      <View style={[styles.contributionProgressBarContainer, { backgroundColor: currColors.cardSecondary }]}>
-                        <View
-                          style={[
-                            styles.contributionProgressBarFill,
-                            { width: `${Math.min(100, item.percentage)}%`, backgroundColor: item.color },
-                          ]}
-                        />
                       </View>
                     </TouchableOpacity>
                   );
                 })
               )}
             </View>
-          </View>
+          </Animated.View>
         )}
 
         {/* ─── TAB 3: SURPLUS & CASH FLOW HISTORY ─── */}
         {activeTab === 'surplus' && (
-          <View>
-            {/* Header summary row */}
-            <View style={styles.subFilterRow}>
-              <View>
-                <ThemedText
-                  style={{
-                    fontSize: 18,
-                    fontFamily: 'Outfit_600SemiBold',
-                    color: overviewMetrics.netSurplus >= 0 ? '#34C759' : '#FF3B30',
-                  }}
-                >
-                  {formatAmount(overviewMetrics.netSurplus, true)}
-                </ThemedText>
-                <ThemedText
-                  style={{
-                    fontSize: 11,
-                    fontFamily: 'Outfit_400Regular',
-                    color: currColors.textSecondary,
-                  }}
-                >
-                  In: {formatAmount(overviewMetrics.income)} • Out: {formatAmount(overviewMetrics.expense)}
-                </ThemedText>
-              </View>
-
-              <View
-                style={[
-                  styles.badgePill,
-                  {
-                    backgroundColor:
-                      overviewMetrics.netSurplus >= 0
-                        ? 'rgba(52, 199, 89, 0.12)'
-                        : 'rgba(255, 59, 48, 0.12)',
-                  },
-                ]}
+          <Animated.View key={`surplus-${timeFrame}-${timeframeLabel}`} entering={FadeIn.duration(160)}>
+            {/* Clean Centered Hero Total */}
+            <View style={styles.heroTotalBox}>
+              <ThemedText
+                type="semiBold"
+                style={{
+                  fontSize: 28,
+                  color: overviewMetrics.netSurplus >= 0 ? '#34C759' : '#FF3B30',
+                }}
               >
-                <ThemedText
-                  style={[
-                    styles.badgeText,
-                    { color: overviewMetrics.netSurplus >= 0 ? '#34C759' : '#FF3B30' },
-                  ]}
-                >
-                  {overviewMetrics.netSurplus >= 0
-                    ? `${overviewMetrics.savingsRate.toFixed(1)}% SAVED`
-                    : 'DEFICIT'}
-                </ThemedText>
-              </View>
-            </View>
-
-            {/* Month-by-Month History */}
-            <View style={styles.sectionHeaderMargin}>
-              <ThemedText style={[styles.sectionTitle, { color: currColors.textSecondary }]}>
-                MONTH-BY-MONTH CASH FLOW
+                {formatAmount(overviewMetrics.netSurplus, true)}
+              </ThemedText>
+              <ThemedText
+                style={{
+                  fontSize: 12,
+                  fontFamily: 'Outfit_400Regular',
+                  color: currColors.textSecondary,
+                  marginTop: 4,
+                }}
+              >
+                +{formatAmount(overviewMetrics.income)}  ·  -{formatAmount(overviewMetrics.expense)}
+                {overviewMetrics.netSurplus >= 0
+                  ? `  ·  ${overviewMetrics.savingsRate.toFixed(0)}% saved`
+                  : ''}
               </ThemedText>
             </View>
 
-            <View style={[styles.groupedListCard, { backgroundColor: currColors.card, borderColor: currColors.border }]}>
-              {[...monthlyTrends].reverse().map((item, index) => {
-                const isLast = index === monthlyTrends.length - 1;
+            {/* Flat Month-by-Month History */}
+            <View style={styles.flatListContainer}>
+              {[...monthlyTrends].reverse().map((item) => {
                 const isPositive = item.surplus >= 0;
+                const barWidth = isPositive
+                  ? Math.max(0, Math.min(100, item.savingsRate))
+                  : 100;
                 return (
                   <TouchableOpacity
                     key={item.monthKey}
-                    style={[
-                      styles.trendRowItem,
-                      !isLast && { borderBottomWidth: 1, borderBottomColor: currColors.border },
-                    ]}
+                    style={styles.categoryRowItem}
                     activeOpacity={0.7}
                     onPress={() => {
                       handleHaptic();
@@ -675,49 +714,47 @@ export default function MoneyAnalyticsScreen() {
                       });
                     }}
                   >
-                    <View>
-                      <ThemedText type="semiBold" style={[styles.trendMonthLabel, { color: currColors.text }]}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <ThemedText type="medium" style={[styles.categoryName, { color: currColors.text }]}>
                         {item.fullLabel}
                       </ThemedText>
-                      <ThemedText style={[styles.trendMonthSub, { color: currColors.textSecondary }]}>
-                        In: {formatAmount(item.income)} • Out: {formatAmount(item.expense)}
-                      </ThemedText>
-                    </View>
-
-                    <View style={{ alignItems: 'flex-end' }}>
                       <ThemedText
                         type="semiBold"
                         style={[
-                          styles.trendSurplusText,
+                          styles.primaryValue,
                           { color: isPositive ? '#34C759' : '#FF3B30' },
                         ]}
                       >
                         {formatAmount(item.surplus, true)}
                       </ThemedText>
-                      <View
+                    </View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8, gap: 10 }}>
+                      <AnimatedProgressBar
+                        percentage={barWidth}
+                        color={isPositive ? '#34C759' : '#FF3B30'}
+                        trackColor={currColors.cardSecondary}
+                      />
+                      <ThemedText
                         style={[
-                          styles.miniRateBadge,
-                          { backgroundColor: isPositive ? 'rgba(52, 199, 89, 0.1)' : 'rgba(255, 59, 48, 0.1)' },
+                          styles.secondaryValue,
+                          {
+                            color: currColors.textSecondary,
+                            marginTop: 0,
+                            width: 44,
+                            textAlign: 'right',
+                          },
                         ]}
                       >
-                        <ThemedText
-                          style={{
-                            fontSize: 10,
-                            fontFamily: 'Outfit_600SemiBold',
-                            color: isPositive ? '#34C759' : '#FF3B30',
-                          }}
-                        >
-                          {item.savingsRate.toFixed(0)}% saved
-                        </ThemedText>
-                      </View>
+                        {isPositive ? `${item.savingsRate.toFixed(0)}%` : 'Deficit'}
+                      </ThemedText>
                     </View>
                   </TouchableOpacity>
                 );
               })}
             </View>
-          </View>
+          </Animated.View>
         )}
-      </ScrollView>
+      </Animated.ScrollView>
 
       {/* ─── Timeframe Picker Modal ─── */}
       <Modal visible={showTimeframeModal} transparent animationType="fade">
@@ -793,6 +830,22 @@ const styles = StyleSheet.create({
     fontFamily: 'Outfit_600SemiBold',
     letterSpacing: -0.5,
   },
+  periodPillsRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 8,
+    marginBottom: 12,
+  },
+  periodPillBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    borderRadius: 16,
+  },
+  heroTotalBox: {
+    alignItems: 'center',
+    paddingVertical: 10,
+    marginBottom: 8,
+  },
   timeframePill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -800,7 +853,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 14,
-    borderWidth: 1,
   },
   timeframePillText: {
     fontSize: 11,
@@ -808,18 +860,15 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   scrollContent: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 20,
     paddingBottom: 40,
   },
   periodNavigator: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    marginBottom: 12,
+    paddingVertical: 6,
+    marginBottom: 10,
   },
   navArrowBtn: {
     padding: 6,
@@ -862,8 +911,7 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: 1,
+    borderRadius: 10,
   },
   sortButtonText: {
     fontSize: 11,
@@ -889,6 +937,9 @@ const styles = StyleSheet.create({
     fontFamily: 'Outfit_700Bold',
     letterSpacing: 1,
     textTransform: 'uppercase',
+  },
+  flatListContainer: {
+    marginBottom: 20,
   },
   groupedListCard: {
     borderRadius: 16,

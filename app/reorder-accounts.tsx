@@ -198,7 +198,7 @@ export default function ReorderAccountsScreen() {
         bounces={true}
       >
         <ThemedText style={[styles.subNotice, { color: currColors.textSecondary }]}>
-          Reorder categories and individual accounts to customize your dashboard hierarchy.
+          Reorder account groups and accounts.
         </ThemedText>
 
         {effectiveTypesOrder.map((typeKey, typeIdx) => {

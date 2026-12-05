@@ -208,7 +208,7 @@ export function OTAUpdateNotification() {
             Update Ready to Install
           </ThemedText>
           <ThemedText style={[styles.description, { color: currColors.textSecondary }]}>
-            A new update has been downloaded. Restart the app now to apply essential performance upgrades and latest features.
+            An update is ready. Restart to apply.
           </ThemedText>
 
           {/* Primary Action Button */}

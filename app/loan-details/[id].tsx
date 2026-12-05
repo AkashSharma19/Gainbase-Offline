@@ -579,7 +579,7 @@ export function LoanDetailsContent({ loanId, onBack }: LoanDetailsProps) {
                 style={{ fontSize: 13, fontFamily: 'Outfit_500Medium', color: currColors.textSecondary, marginTop: 4 }}
                 numberOfLines={1}
               >
-                {formatAmount(loan.emiAmount)}/monthly{linkedAccount?.name ? ` · ${linkedAccount.name}` : ''}
+                {formatAmount(loan.emiAmount)}/mo{linkedAccount?.name ? ` · ${linkedAccount.name}` : ''}
               </ThemedText>
             </View>
 
@@ -616,7 +616,7 @@ export function LoanDetailsContent({ loanId, onBack }: LoanDetailsProps) {
               {paidPercentage.toFixed(0)}% paid ({formatAmount(totalPrincipalPaid)})
             </ThemedText>
             <ThemedText style={[styles.progressMetaText, { color: currColors.textSecondary }]}>
-              {monthsRemaining} of {loan.tenureMonths} mos left
+              {monthsRemaining}/{loan.tenureMonths} mos left
             </ThemedText>
           </View>
 
@@ -635,7 +635,7 @@ export function LoanDetailsContent({ loanId, onBack }: LoanDetailsProps) {
 
           <View style={styles.heroRow}>
             <ThemedText style={[styles.heroRowLabel, { color: currColors.textSecondary }]}>
-              Original loan
+              Principal
             </ThemedText>
             <ThemedText style={[styles.heroRowValue, { color: currColors.text }]}>
               {formatAmount(loan.principalAmount)}

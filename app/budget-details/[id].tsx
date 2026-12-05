@@ -252,7 +252,7 @@ export default function BudgetDetailsScreen() {
         {/* Categories List */}
         <View style={styles.sectionHeader}>
           <ThemedText style={[styles.sectionTitle, { color: currColors.textSecondary }]}>
-            BUDGET BY CATEGORIES ({spendingDetails.categories.length})
+            CATEGORIES ({spendingDetails.categories.length})
           </ThemedText>
         </View>
 
@@ -304,8 +304,8 @@ export default function BudgetDetailsScreen() {
                   <View style={styles.catFooter}>
                     <ThemedText style={{ fontSize: 11, color: isOverspent ? '#FF3B30' : currColors.textSecondary }}>
                       {isOverspent 
-                        ? `Overspent by ${formatAmount(cat.spent - cat.limit)}` 
-                        : `${formatAmount(cat.limit - cat.spent)} remaining`}
+                        ? `Over by ${formatAmount(cat.spent - cat.limit)}` 
+                        : `${formatAmount(cat.limit - cat.spent)} left`}
                     </ThemedText>
                     {isOverspent && <AlertTriangle size={12} color="#FF3B30" />}
                   </View>
@@ -318,14 +318,14 @@ export default function BudgetDetailsScreen() {
         {/* Transactions logged in this budget */}
         <View style={styles.sectionHeader}>
           <ThemedText style={[styles.sectionTitle, { color: currColors.textSecondary }]}>
-            TRANSACTIONS IN THIS BUDGET PERIOD ({budgetTransactions.length})
+            TRANSACTIONS ({budgetTransactions.length})
           </ThemedText>
         </View>
 
         {budgetTransactions.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: currColors.card, borderColor: currColors.border }]}>
             <ThemedText style={{ color: currColors.textSecondary, textAlign: 'center' }}>
-              No expense transactions logged in this budget timeframe.
+              No expenses in this period.
             </ThemedText>
           </View>
         ) : (

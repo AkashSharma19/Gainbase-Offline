@@ -189,7 +189,7 @@ export default function AddBudgetScreen() {
         {/* TOTAL BUDGET SUMMARY CARD */}
         <View style={[styles.summaryCard, { backgroundColor: currColors.card, borderColor: currColors.border }]}>
           <ThemedText style={{ fontSize: 12, color: currColors.textSecondary, fontFamily: 'Outfit_600SemiBold', letterSpacing: 0.5 }}>
-            TOTAL MONTHLY BUDGET
+            MONTHLY BUDGET
           </ThemedText>
           <ThemedText style={{ fontSize: 28, color: currColors.text, fontFamily: 'Outfit_700Bold', marginTop: 4 }}>
             {formatCurrencyINR(totalLimit, true, 0)}
@@ -201,7 +201,7 @@ export default function AddBudgetScreen() {
           <Search size={16} color={currColors.textSecondary} />
           <TextInput
             style={[styles.searchInput, { color: currColors.text }]}
-            placeholder="Search category limits..."
+            placeholder="Search categories..."
             placeholderTextColor={currColors.textSecondary}
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -211,7 +211,7 @@ export default function AddBudgetScreen() {
 
         <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom + 60, 80) }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <ThemedText style={[styles.groupLabel, { color: currColors.textSecondary }]}>
-            CATEGORY SPENDING LIMITS
+            CATEGORY LIMITS
           </ThemedText>
 
           {filteredCategories.length === 0 ? (
@@ -242,7 +242,7 @@ export default function AddBudgetScreen() {
                         <ThemedText style={[styles.label, { color: currColors.text }]}>{item.name}</ThemedText>
                         {hasLimit && (
                           <ThemedText style={{ fontSize: 11, color: '#00C9A7', fontFamily: 'Outfit_500Medium' }}>
-                            Budget Active
+                            Active
                           </ThemedText>
                         )}
                       </View>

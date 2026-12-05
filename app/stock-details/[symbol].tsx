@@ -333,7 +333,7 @@ export default function StockDetailsScreen() {
             <View style={{ alignItems: 'center', gap: 12 }}>
               <ActivityIndicator size="large" color={currColors.tint} />
               <ThemedText style={{ color: currColors.textSecondary, fontSize: 14 }}>
-                Fetching latest market quote...
+                Loading quote...
               </ThemedText>
             </View>
           ) : (
@@ -1052,7 +1052,7 @@ export default function StockDetailsScreen() {
         {loadingNews ? (
           <View style={styles.newsLoadingContainer}>
             <ThemedText style={{ color: currColors.textSecondary, fontSize: 13 }}>
-              Fetching latest updates...
+              Loading news...
             </ThemedText>
           </View>
         ) : news.length === 0 ? (
@@ -1066,7 +1066,7 @@ export default function StockDetailsScreen() {
             ]}
           >
             <ThemedText style={{ color: currColors.textSecondary, fontSize: 13 }}>
-              No recent news found for this company.
+              No recent news.
             </ThemedText>
           </View>
         ) : (

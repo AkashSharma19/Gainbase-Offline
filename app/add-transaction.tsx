@@ -1040,7 +1040,7 @@ export default function AddTransactionScreen() {
                             { color: currColors.textSecondary },
                           ]}
                         >
-                          GLOBAL / TWELVE DATA STOCKS
+                          GLOBAL STOCKS
                         </ThemedText>
                       </View>
                       {isSearchingRemote && (

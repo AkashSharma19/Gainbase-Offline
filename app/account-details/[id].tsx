@@ -178,48 +178,16 @@ export default function AccountDetailsScreen() {
     );
   };
 
-  // Helper for human-friendly group date header matching all-money-transactions
-  const getGroupDateLabel = (dateStr: string) => {
+  // Helper for compact row date (e.g. "10 Jan" or "10 Jan 2025")
+  const formatRowDate = (dateStr: string) => {
     const d = new Date(dateStr);
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const txDate = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-
-    const diffDays = Math.round((today.getTime() - txDate.getTime()) / (1000 * 60 * 60 * 24));
-
-    if (diffDays === 0) return 'Today';
-    if (diffDays === 1) return 'Yesterday';
-
+    const currentYear = new Date().getFullYear();
     return d.toLocaleDateString('en-GB', {
       day: 'numeric',
       month: 'short',
-      year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric',
+      year: d.getFullYear() === currentYear ? undefined : 'numeric',
     });
   };
-
-  // Group transactions by day for modern date-grouped card architecture
-  const groupedTransactions = useMemo(() => {
-    const map: Record<string, MoneyTransaction[]> = {};
-    const order: string[] = [];
-
-    accountTxs.forEach((tx) => {
-      const d = new Date(tx.date);
-      const dateKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-        d.getDate()
-      ).padStart(2, '0')}`;
-      if (!map[dateKey]) {
-        map[dateKey] = [];
-        order.push(dateKey);
-      }
-      map[dateKey].push(tx);
-    });
-
-    return order.map((dateKey) => ({
-      dateKey,
-      label: getGroupDateLabel(map[dateKey][0].date),
-      data: map[dateKey],
-    }));
-  }, [accountTxs]);
 
   // Subtitle metadata for Hero Card with deduplication against account name
   const heroSubtitle = useMemo(() => {
@@ -352,35 +320,37 @@ export default function AccountDetailsScreen() {
 
         <View style={{ flex: 1 }} />
 
-        {/* Joined Edit & Delete Action Capsule Pill */}
-        <View
-          style={[
-            styles.actionCapsule,
-            {
-              backgroundColor: currColors.cardSecondary,
-              borderColor: currColors.border,
-            },
-          ]}
-        >
+        {/* Separate Edit & Delete Circular Action Buttons */}
+        <View style={styles.headerActionsRow}>
           <TouchableOpacity
-            style={styles.capsuleBtn}
+            style={[
+              styles.headerCircleBtn,
+              {
+                backgroundColor: currColors.cardSecondary,
+                borderColor: currColors.border,
+              },
+            ]}
             onPress={() => {
               handleHaptic();
               router.push({ pathname: '/add-account', params: { id: account.id } });
             }}
             activeOpacity={0.7}
-            hitSlop={{ top: 6, bottom: 6, left: 6, right: 4 }}
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
           >
             <Edit2 size={16} color={currColors.text} strokeWidth={2.2} />
           </TouchableOpacity>
 
-          <View style={[styles.capsuleDivider, { backgroundColor: currColors.border }]} />
-
           <TouchableOpacity
-            style={styles.capsuleBtn}
+            style={[
+              styles.headerCircleBtn,
+              {
+                backgroundColor: currColors.cardSecondary,
+                borderColor: currColors.border,
+              },
+            ]}
             onPress={handleDeleteAccount}
             activeOpacity={0.7}
-            hitSlop={{ top: 6, bottom: 6, left: 4, right: 6 }}
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
           >
             <Trash2 size={16} color="#FF3B30" strokeWidth={2.2} />
           </TouchableOpacity>
@@ -442,10 +412,10 @@ export default function AccountDetailsScreen() {
           >
             <ThemedText style={[styles.heroBalanceLabel, { color: palette.sub }]}>
               {account.type === 'investment' && account.linkedBroker
-                ? `PORTFOLIO CURRENT VALUE (LINKED: ${account.linkedBroker.toUpperCase()})`
+                ? 'PORTFOLIO VALUE'
                 : isCreditCard
-                ? 'CURRENT OUTSTANDING'
-                : 'AVAILABLE BALANCE'}
+                ? 'OUTSTANDING'
+                : 'BALANCE'}
             </ThemedText>
             <ThemedText
               style={[styles.heroBalanceValue, { color: palette.text }]}
@@ -591,28 +561,7 @@ export default function AccountDetailsScreen() {
           ) : null}
         </View>
 
-        {/* ─── 2. Transaction History Section ─── */}
-        <View style={styles.sectionHeaderRow}>
-          <ThemedText
-            style={[styles.sectionHeaderTitle, { color: currColors.textSecondary }]}
-          >
-            TRANSACTION HISTORY
-          </ThemedText>
-          <View
-            style={[
-              styles.countBadgePill,
-              { backgroundColor: currColors.cardSecondary },
-            ]}
-          >
-            <ThemedText
-              style={[styles.countBadgePillText, { color: currColors.textSecondary }]}
-            >
-              {accountTxs.length}
-            </ThemedText>
-          </View>
-        </View>
-
-        {/* Transaction History Groups or Empty State */}
+        {/* ─── 2. Flat Transaction List or Empty State ─── */}
         {accountTxs.length === 0 ? (
           <View
             style={[
@@ -632,10 +581,10 @@ export default function AccountDetailsScreen() {
               <Receipt size={22} color={currColors.textSecondary} />
             </View>
             <ThemedText style={[styles.emptyTitle, { color: currColors.text }]}>
-              No Transactions Yet
+              No Transactions
             </ThemedText>
             <ThemedText style={[styles.emptySubtitle, { color: currColors.textSecondary }]}>
-              Transactions associated with this account will automatically appear here.
+              Tap + to add a transaction for this account.
             </ThemedText>
             <TouchableOpacity
               style={[
@@ -657,143 +606,95 @@ export default function AccountDetailsScreen() {
                   { color: isDark ? '#000000' : '#FFFFFF' },
                 ]}
               >
-                + Log First Transaction
+                + Add
               </ThemedText>
             </TouchableOpacity>
           </View>
         ) : (
-          <View style={styles.groupsContainer}>
-            {groupedTransactions.map((group) => (
-              <View key={group.dateKey} style={styles.dateGroupWrapper}>
-                {/* Date Header */}
-                <ThemedText
-                  style={[styles.dateGroupHeader, { color: currColors.textSecondary }]}
+          <View style={styles.flatListContainer}>
+            {accountTxs.map((tx) => {
+              const isSource = tx.accountId === id;
+              const isIncome = tx.type === 'income';
+              const isTransfer = tx.type === 'transfer';
+
+              const otherAccount = isTransfer
+                ? isSource
+                  ? accounts.find((a) => a.id === tx.toAccountId)
+                  : accounts.find((a) => a.id === tx.accountId)
+                : null;
+
+              const primaryTitle =
+                tx.note && tx.note.trim()
+                  ? tx.note.trim()
+                  : isTransfer
+                  ? isSource
+                    ? `To ${otherAccount?.name || 'Account'}`
+                    : `From ${otherAccount?.name || 'Account'}`
+                  : tx.category;
+
+              let displayAmount = tx.amount;
+              let txColor = currColors.text;
+
+              if (isTransfer) {
+                displayAmount = isSource ? -tx.amount : tx.amount;
+                txColor = isSource ? '#FF9500' : '#34C759';
+              } else if (isIncome) {
+                displayAmount = tx.amount;
+                txColor = '#34C759';
+              } else {
+                displayAmount = -tx.amount;
+                txColor = currColors.text;
+              }
+
+              return (
+                <TouchableOpacity
+                  key={tx.id}
+                  style={styles.flatTxRow}
+                  activeOpacity={0.7}
+                  onPress={() => {
+                    handleHaptic();
+                    router.push({
+                      pathname: '/add-money-transaction',
+                      params: { id: tx.id },
+                    });
+                  }}
+                  onLongPress={() => handleDeleteTransaction(tx.id)}
                 >
-                  {group.label}
-                </ThemedText>
-
-                {/* Connected Card Group */}
-                <View
-                  style={[
-                    styles.dateGroupCard,
-                    {
-                      backgroundColor: currColors.card,
-                      borderColor: isDark ? 'transparent' : currColors.border,
-                    },
-                  ]}
-                >
-                  {group.data.map((tx, index) => {
-                    const isSource = tx.accountId === id;
-                    const isIncome = tx.type === 'income';
-                    const isTransfer = tx.type === 'transfer';
-                    const isLast = index === group.data.length - 1;
-
-                    // Counterparty account for transfers
-                    const otherAccount = isTransfer
-                      ? isSource
-                        ? accounts.find((a) => a.id === tx.toAccountId)
-                        : accounts.find((a) => a.id === tx.accountId)
-                      : null;
-
-                    // Primary Title
-                    const primaryTitle =
-                      tx.note && tx.note.trim()
-                        ? tx.note.trim()
-                        : isTransfer
-                        ? isSource
-                          ? `Transfer to ${otherAccount?.name || 'Account'}`
-                          : `Transfer from ${otherAccount?.name || 'Account'}`
-                        : tx.category;
-
-                    // Secondary Subtitle
-                    const secondarySubtitle =
-                      tx.note && tx.note.trim()
-                        ? isTransfer
-                          ? isSource
-                            ? `Sent to ${otherAccount?.name || 'Account'}`
-                            : `Received from ${otherAccount?.name || 'Account'}`
-                          : tx.category
-                        : isTransfer
-                        ? 'Account Transfer'
-                        : isIncome
-                        ? 'Income'
-                        : 'Expense';
-
-                    // Display amount & color
-                    let displayAmount = tx.amount;
-                    let txColor = currColors.text;
-
-                    if (isTransfer) {
-                      displayAmount = isSource ? -tx.amount : tx.amount;
-                      txColor = isSource ? '#FF9500' : '#34C759';
-                    } else if (isIncome) {
-                      displayAmount = tx.amount;
-                      txColor = '#34C759';
-                    } else {
-                      displayAmount = -tx.amount;
-                      txColor = '#FF3B30';
-                    }
-
-                    return (
-                      <TouchableOpacity
-                        key={tx.id}
-                        style={[
-                          styles.txRowItem,
-                          {
-                            borderBottomColor: currColors.border,
-                            borderBottomWidth: isLast ? 0 : StyleSheet.hairlineWidth,
-                          },
-                        ]}
-                        activeOpacity={0.7}
-                        onPress={() => {
-                          handleHaptic();
-                          router.push({
-                            pathname: '/add-money-transaction',
-                            params: { id: tx.id },
-                          });
-                        }}
-                        onLongPress={() => handleDeleteTransaction(tx.id)}
+                  <View style={styles.txRowLeft}>
+                    <Category3DIcon
+                      name={isTransfer ? 'Transfer' : tx.category}
+                      icon={isTransfer ? 'transfer' : undefined}
+                      size={38}
+                      style={{ marginRight: 14 }}
+                    />
+                    <View style={styles.txInfoCol}>
+                      <ThemedText
+                        style={[styles.txPrimaryText, { color: currColors.text }]}
+                        numberOfLines={1}
                       >
-                        {/* Left: 3D Category Icon */}
-                        <View style={styles.txRowLeft}>
-                          <Category3DIcon
-                            name={isTransfer ? 'Transfer' : tx.category}
-                            icon={isTransfer ? 'transfer' : undefined}
-                            size={36}
-                            style={{ marginRight: 12 }}
-                          />
-                          <View style={styles.txInfoCol}>
-                            <ThemedText
-                              style={[styles.txPrimaryText, { color: currColors.text }]}
-                              numberOfLines={1}
-                            >
-                              {primaryTitle}
-                            </ThemedText>
-                            <ThemedText
-                              style={[
-                                styles.txSecondaryText,
-                                { color: currColors.textSecondary },
-                              ]}
-                              numberOfLines={1}
-                            >
-                              {secondarySubtitle}
-                            </ThemedText>
-                          </View>
-                        </View>
+                        {primaryTitle}
+                      </ThemedText>
+                      <ThemedText
+                        style={[
+                          styles.txSecondaryText,
+                          { color: currColors.textSecondary },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {formatRowDate(tx.date)}
+                      </ThemedText>
+                    </View>
+                  </View>
 
-                        {/* Right: Amount */}
-                        <View style={styles.txRowRight}>
-                          <ThemedText style={[styles.txAmountText, { color: txColor }]}>
-                            {displayAmount > 0 ? '+' : ''}
-                            {formatAmount(displayAmount)}
-                          </ThemedText>
-                        </View>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </View>
-            ))}
+                  <View style={styles.txRowRight}>
+                    <ThemedText style={[styles.txAmountText, { color: txColor }]}>
+                      {displayAmount > 0 ? '+' : ''}
+                      {formatAmount(displayAmount)}
+                    </ThemedText>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
           </View>
         )}
       </ScrollView>
@@ -816,23 +717,18 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
   },
-  actionCapsule: {
+  headerActionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 20,
-    borderWidth: 1,
-    paddingHorizontal: 4,
+    gap: 8,
+  },
+  headerCircleBtn: {
+    width: 38,
     height: 38,
-  },
-  capsuleBtn: {
-    paddingHorizontal: 10,
-    height: '100%',
-    justifyContent: 'center',
+    borderRadius: 19,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
-  },
-  capsuleDivider: {
-    width: StyleSheet.hairlineWidth,
-    height: 18,
+    justifyContent: 'center',
   },
   scrollContent: {
     paddingTop: 8,
@@ -993,6 +889,16 @@ const styles = StyleSheet.create({
   },
 
   // ─── Modern Date Grouped Card System ───
+  flatListContainer: {
+    paddingHorizontal: 20,
+    marginTop: 6,
+  },
+  flatTxRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 13,
+  },
   groupsContainer: {
     marginHorizontal: 16,
   },

@@ -1,47 +1,45 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import {
-  StyleSheet,
-  View,
-  TextInput,
-  TouchableOpacity,
-  ScrollView,
-  KeyboardAvoidingView,
-  Platform,
-  Alert,
-  Modal,
-  Switch,
-  Pressable,
-} from 'react-native';
-import { useRouter, useLocalSearchParams } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import * as Haptics from 'expo-haptics';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import {
-  ChevronRight,
-  X,
-  Check,
-  Search,
-  Wallet,
-  Landmark,
   Activity,
-  CreditCard,
-  PiggyBank,
   ArrowDownLeft,
   ArrowUpRight,
-  ShieldCheck,
-  AlertCircle,
+  Check,
+  ChevronRight,
+  CreditCard,
+  Landmark,
+  PiggyBank,
+  Search,
+  Wallet,
+  X
 } from 'lucide-react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  TextInput,
+  TouchableOpacity,
+  View
+} from 'react-native';
+import Animated, { Easing, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BANK_BRANDS, BankLogo, resolveBrokerBrandLogo } from '@/components/BankLogo';
+import { Category3DIcon } from '@/components/Category3DIcon';
 import { ThemedText } from '@/components/ThemedText';
 import { useColorScheme } from '@/components/useColorScheme';
+import { CATEGORY_3D_ICONS_LIST } from '@/constants/Category3DIcons';
 import Colors from '@/constants/Colors';
 import { useMoneyStore } from '@/store/useMoneyStore';
 import { usePortfolioStore } from '@/store/usePortfolioStore';
-import { formatIndianAmount, parseIndianAmount } from '@/utils/formatters';
 import { Account, AccountType } from '@/types/money';
-import { BANK_BRANDS, BankLogo, resolveBrokerBrandLogo } from '@/components/BankLogo';
-import { Category3DIcon } from '@/components/Category3DIcon';
-import { CATEGORY_3D_ICONS_LIST } from '@/constants/Category3DIcons';
+import { formatIndianAmount, parseIndianAmount } from '@/utils/formatters';
 
 interface AccountTypeConfig {
   type: AccountType;
@@ -290,9 +288,9 @@ export default function AddAccountScreen() {
         icon:
           type === 'receivable' || type === 'payable' || type === 'wallet'
             ? iconId ||
-              (type === 'wallet'
-                ? 'wallet'
-                : type === 'receivable'
+            (type === 'wallet'
+              ? 'wallet'
+              : type === 'receivable'
                 ? 'receivable'
                 : 'payable')
             : undefined,
@@ -304,18 +302,18 @@ export default function AddAccountScreen() {
       const resolvedIcon =
         type === 'receivable' || type === 'payable' || type === 'wallet'
           ? iconId ||
-            (type === 'wallet'
-              ? 'wallet'
-              : type === 'receivable'
+          (type === 'wallet'
+            ? 'wallet'
+            : type === 'receivable'
               ? 'receivable'
               : 'payable')
           : type === 'savings'
-          ? 'Landmark'
-          : type === 'investment'
-          ? 'Activity'
-          : type === 'emergency_fund'
-          ? 'PiggyBank'
-          : 'CreditCard';
+            ? 'Landmark'
+            : type === 'investment'
+              ? 'Activity'
+              : type === 'emergency_fund'
+                ? 'PiggyBank'
+                : 'CreditCard';
 
       const newAccount: Account = {
         id: Math.random().toString(36).substring(2, 9),
@@ -466,12 +464,7 @@ export default function AddAccountScreen() {
             showsHorizontalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
-            {/* 1. HORIZONTAL ACCOUNT TYPE SELECTOR */}
-            <ThemedText
-              style={[styles.groupLabel, { color: currColors.textSecondary }]}
-            >
-              ACCOUNT TYPE
-            </ThemedText>
+            {/* 1. COMPACT TYPE PILLS */}
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -488,13 +481,10 @@ export default function AddAccountScreen() {
                       {
                         backgroundColor: isSelected
                           ? isDark
-                            ? '#2C2C2E'
-                            : '#FFFFFF'
-                          : currColors.card,
-                        borderColor: isSelected
-                          ? currColors.tintMoney
-                          : currColors.border,
-                        borderWidth: isSelected ? 1.5 : 1,
+                            ? '#FFFFFF'
+                            : '#1C1917'
+                          : currColors.cardSecondary,
+                        borderWidth: 0,
                       },
                     ]}
                     onPress={() => {
@@ -504,19 +494,21 @@ export default function AddAccountScreen() {
                         setIconId('wallet');
                       }
                     }}
-                    activeOpacity={0.7}
+                    activeOpacity={0.75}
                   >
-                    <Category3DIcon name={item.category3d} size={22} />
                     <ThemedText
                       style={[
                         styles.typePillText,
                         {
+                          marginLeft: 0,
                           color: isSelected
-                            ? currColors.text
+                            ? isDark
+                              ? '#000000'
+                              : '#FFFFFF'
                             : currColors.textSecondary,
                           fontFamily: isSelected
                             ? 'Outfit_600SemiBold'
-                            : 'Outfit_400Regular',
+                            : 'Outfit_500Medium',
                         },
                       ]}
                     >
@@ -527,94 +519,108 @@ export default function AddAccountScreen() {
               })}
             </ScrollView>
 
-            {/* 2. ACCOUNT DETAILS GROUP */}
-            <ThemedText
-              style={[styles.groupLabel, { color: currColors.textSecondary }]}
-            >
-              ACCOUNT DETAILS
-            </ThemedText>
-            <View
-              style={[styles.formGroup, { backgroundColor: currColors.card }]}
-            >
-              {/* Account Name & Clickable Logo */}
-              <View
-                style={[
-                  styles.formRow,
-                  styles.formRowFirst,
-                  { borderBottomColor: currColors.border },
-                ]}
+            {/* 2. UNBOXED HERO: ICON + NAME + BALANCE */}
+            <View style={styles.heroInputSection}>
+              <TouchableOpacity
+                style={styles.heroLogoBtn}
+                onPress={handleLogoClick}
+                activeOpacity={0.75}
               >
-                <TouchableOpacity
-                  style={styles.logoTriggerButton}
-                  onPress={handleLogoClick}
-                  activeOpacity={0.7}
-                >
-                  {logo ? (
-                    <BankLogo logo={logo} size={32} />
-                  ) : (
-                    <Category3DIcon
-                      name={iconId || activeTypeConfig.category3d}
-                      size={32}
-                    />
-                  )}
-                </TouchableOpacity>
-                <TextInput
-                  style={[
-                    styles.input,
-                    {
-                      color: currColors.text,
-                      marginLeft: 12,
-                      fontSize: 16,
-                    },
-                  ]}
-                  placeholder={
-                    type === 'savings'
-                      ? 'e.g. HDFC Salary Account'
-                      : type === 'credit_card'
-                      ? 'e.g. ICICI Sapphiro Credit Card'
+                {logo ? (
+                  <BankLogo logo={logo} size={44} />
+                ) : (
+                  <Category3DIcon
+                    name={iconId || activeTypeConfig.category3d}
+                    size={44}
+                  />
+                )}
+              </TouchableOpacity>
+
+              <TextInput
+                style={[styles.heroNameInput, { color: currColors.text }]}
+                placeholder={
+                  type === 'savings'
+                    ? 'Account name'
+                    : type === 'credit_card'
+                      ? 'Card name'
                       : type === 'investment'
-                      ? 'e.g. Zerodha Stock Portfolio'
-                      : type === 'emergency_fund'
-                      ? 'e.g. Axis 1-Year FD'
-                      : type === 'receivable'
-                      ? 'e.g. Loan to Rahul'
-                      : type === 'payable'
-                      ? 'e.g. Money Owed to Dad'
-                      : 'e.g. Pocket Cash Wallet'
-                  }
+                        ? 'Portfolio name'
+                        : type === 'emergency_fund'
+                          ? 'Fund name'
+                          : type === 'receivable'
+                            ? 'Person / Receivable'
+                            : type === 'payable'
+                              ? 'Person / Payable'
+                              : 'Wallet name'
+                }
+                placeholderTextColor={currColors.textSecondary}
+                value={name}
+                onChangeText={handleNameChange}
+                autoCorrect={false}
+                spellCheck={false}
+                autoFocus={!editingAccount}
+                textAlign="center"
+              />
+
+              <View style={styles.heroAmountRow}>
+                <ThemedText
+                  style={[
+                    styles.heroCurrency,
+                    { color: currColors.textSecondary },
+                  ]}
+                >
+                  ₹
+                </ThemedText>
+                <TextInput
+                  style={[styles.heroAmountInput, { color: currColors.text }]}
+                  placeholder="0"
                   placeholderTextColor={currColors.textSecondary}
-                  value={name}
-                  onChangeText={handleNameChange}
-                  autoCorrect={false}
-                  spellCheck={false}
-                  autoFocus={!editingAccount}
+                  keyboardType="numeric"
+                  value={balance}
+                  onChangeText={(val) => setBalance(formatIndianAmount(val))}
                 />
               </View>
+              <ThemedText
+                style={[
+                  styles.heroCaption,
+                  { color: currColors.textSecondary },
+                ]}
+              >
+                {type === 'credit_card'
+                  ? 'Current outstanding'
+                  : type === 'payable'
+                    ? 'Amount owed'
+                    : type === 'receivable'
+                      ? 'Amount lent'
+                      : 'Opening balance'}
+              </ThemedText>
+            </View>
 
-              {/* Institution / Linked Broker / Icon Picker Row */}
+            {/* 3. SINGLE COMPACT DETAILS CARD */}
+            <Animated.View
+              layout={LinearTransition.duration(180).easing(Easing.out(Easing.cubic))}
+              style={[
+                styles.formGroup,
+                { backgroundColor: currColors.card },
+              ]}
+            >
+              {/* Bank / Broker / Icon Picker Row */}
               {type === 'investment' ? (
                 <TouchableOpacity
                   style={[
                     styles.formRow,
+                    styles.formRowFirst,
                     { borderBottomColor: currColors.border },
                   ]}
                   onPress={() => setShowBrokerModal(true)}
                   activeOpacity={0.7}
                 >
-                  <ThemedText
-                    style={[styles.label, { color: currColors.text }]}
-                  >
-                    Linked Broker
+                  <ThemedText style={[styles.label, { color: currColors.text }]}>
+                    Broker
                   </ThemedText>
                   <View style={styles.valueContainer}>
                     {linkedBroker ? (
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 6,
-                        }}
-                      >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                         <BankLogo
                           logo={
                             resolveBrokerBrandLogo(linkedBroker, accounts) ||
@@ -622,24 +628,16 @@ export default function AddAccountScreen() {
                           }
                           size={20}
                         />
-                        <ThemedText
-                          style={[styles.valueText, { color: currColors.text }]}
-                        >
+                        <ThemedText style={[styles.valueText, { color: currColors.text }]}>
                           {linkedBroker}
                         </ThemedText>
                       </View>
                     ) : (
-                      <ThemedText
-                        style={[styles.valueText, styles.placeholderText]}
-                      >
-                        Select Broker
+                      <ThemedText style={[styles.valueText, styles.placeholderText]}>
+                        Select
                       </ThemedText>
                     )}
-                    <ChevronRight
-                      size={16}
-                      color={currColors.border}
-                      style={{ marginLeft: 6 }}
-                    />
+                    <ChevronRight size={16} color={currColors.textSecondary} style={{ opacity: 0.45, marginLeft: 6 }} />
                   </View>
                 </TouchableOpacity>
               ) : type === 'savings' ||
@@ -648,88 +646,91 @@ export default function AddAccountScreen() {
                 <TouchableOpacity
                   style={[
                     styles.formRow,
+                    styles.formRowFirst,
                     { borderBottomColor: currColors.border },
                   ]}
                   onPress={() => setShowLogoModal(true)}
                   activeOpacity={0.7}
                 >
-                  <ThemedText
-                    style={[styles.label, { color: currColors.text }]}
-                  >
-                    Bank / Institution
+                  <ThemedText style={[styles.label, { color: currColors.text }]}>
+                    Bank
                   </ThemedText>
                   <View style={styles.valueContainer}>
                     {logo ? (
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 6,
-                        }}
-                      >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                         <BankLogo logo={logo} size={20} />
-                        <ThemedText
-                          style={[styles.valueText, { color: currColors.text }]}
-                        >
+                        <ThemedText style={[styles.valueText, { color: currColors.text }]}>
                           {institution || logo}
                         </ThemedText>
                       </View>
                     ) : (
-                      <ThemedText
-                        style={[styles.valueText, styles.placeholderText]}
-                      >
-                        Select Bank
+                      <ThemedText style={[styles.valueText, styles.placeholderText]}>
+                        Select
                       </ThemedText>
                     )}
-                    <ChevronRight
-                      size={16}
-                      color={currColors.border}
-                      style={{ marginLeft: 6 }}
-                    />
+                    <ChevronRight size={16} color={currColors.textSecondary} style={{ opacity: 0.45, marginLeft: 6 }} />
                   </View>
                 </TouchableOpacity>
               ) : (
                 <TouchableOpacity
                   style={[
                     styles.formRow,
+                    styles.formRowFirst,
                     { borderBottomColor: currColors.border },
                   ]}
                   onPress={() => setShowIconModal(true)}
                   activeOpacity={0.7}
                 >
-                  <ThemedText
-                    style={[styles.label, { color: currColors.text }]}
-                  >
-                    Avatar Icon
+                  <ThemedText style={[styles.label, { color: currColors.text }]}>
+                    Icon
                   </ThemedText>
                   <View style={styles.valueContainer}>
                     <Category3DIcon
                       name={iconId || activeTypeConfig.category3d}
                       size={22}
                     />
-                    <ThemedText
-                      style={[
-                        styles.valueText,
-                        { color: currColors.text, marginLeft: 6 },
-                      ]}
-                    >
-                      {iconId ? iconId.toUpperCase() : 'Default'}
-                    </ThemedText>
-                    <ChevronRight
-                      size={16}
-                      color={currColors.border}
-                      style={{ marginLeft: 6 }}
-                    />
+                    <ChevronRight size={16} color={currColors.textSecondary} style={{ opacity: 0.45, marginLeft: 6 }} />
                   </View>
                 </TouchableOpacity>
               )}
 
-              {/* Account Identifier */}
-              <View style={[styles.formRow, styles.formRowLast]}>
-                <ThemedText
-                  style={[styles.label, { color: currColors.text }]}
+              {/* Credit Limit (Only for Credit Cards) */}
+              {type === 'credit_card' && (
+                <View
+                  style={[
+                    styles.formRow,
+                    { borderBottomColor: currColors.border },
+                  ]}
                 >
-                  Last 4 Digits (Optional)
+                  <ThemedText style={[styles.label, { color: currColors.text, flex: 1 }]}>
+                    Credit Limit
+                  </ThemedText>
+                  <View style={styles.amountInputWrap}>
+                    <ThemedText style={[styles.currencyPrefix, { color: currColors.textSecondary }]}>
+                      ₹
+                    </ThemedText>
+                    <TextInput
+                      style={[styles.amountInput, { color: currColors.text }]}
+                      placeholder="0"
+                      placeholderTextColor={currColors.textSecondary}
+                      keyboardType="numeric"
+                      value={creditLimit}
+                      onChangeText={(val) => setCreditLimit(formatIndianAmount(val))}
+                      textAlign="right"
+                    />
+                  </View>
+                </View>
+              )}
+
+              {/* Last 4 Digits */}
+              <View
+                style={[
+                  styles.formRow,
+                  { borderBottomColor: currColors.border },
+                ]}
+              >
+                <ThemedText style={[styles.label, { color: currColors.text }]}>
+                  Last 4 Digits
                 </ThemedText>
                 <TextInput
                   style={[
@@ -739,7 +740,7 @@ export default function AddAccountScreen() {
                       textAlign: 'right',
                     },
                   ]}
-                  placeholder="•••• 4021"
+                  placeholder="Optional"
                   placeholderTextColor={currColors.textSecondary}
                   value={accountNumber}
                   onChangeText={setAccountNumber}
@@ -748,301 +749,12 @@ export default function AddAccountScreen() {
                   autoCapitalize="none"
                 />
               </View>
-            </View>
 
-            {/* 3. BALANCES & LIMITS GROUP */}
-            <ThemedText
-              style={[styles.groupLabel, { color: currColors.textSecondary }]}
-            >
-              BALANCE & LIMITS
-            </ThemedText>
-            <View
-              style={[styles.formGroup, { backgroundColor: currColors.card }]}
-            >
-              {type === 'credit_card' ? (
-                <>
-                  {/* Current Outstanding Due */}
-                  <View
-                    style={[
-                      styles.formRow,
-                      { borderBottomColor: currColors.border },
-                    ]}
-                  >
-                    <View style={{ flex: 1, paddingRight: 8 }}>
-                      <ThemedText
-                        style={[styles.label, { color: currColors.text }]}
-                      >
-                        Current Outstanding
-                      </ThemedText>
-                      <ThemedText
-                        style={[
-                          styles.subLabel,
-                          { color: currColors.textSecondary },
-                        ]}
-                      >
-                        Amount currently due on card
-                      </ThemedText>
-                    </View>
-                    <View style={styles.amountInputWrap}>
-                      <ThemedText
-                        style={[
-                          styles.currencyPrefix,
-                          { color: currColors.textSecondary },
-                        ]}
-                      >
-                        ₹
-                      </ThemedText>
-                      <TextInput
-                        style={[
-                          styles.amountInput,
-                          { color: currColors.text },
-                        ]}
-                        placeholder="0"
-                        placeholderTextColor={currColors.textSecondary}
-                        keyboardType="numeric"
-                        value={balance}
-                        onChangeText={(val) =>
-                          setBalance(formatIndianAmount(val))
-                        }
-                        textAlign="right"
-                      />
-                    </View>
-                  </View>
-
-                  {/* Total Credit Limit */}
-                  <View
-                    style={[
-                      styles.formRow,
-                      parsedLimitNum <= 0 && styles.formRowLast,
-                      { borderBottomColor: currColors.border },
-                    ]}
-                  >
-                    <View style={{ flex: 1, paddingRight: 8 }}>
-                      <ThemedText
-                        style={[styles.label, { color: currColors.text }]}
-                      >
-                        Total Credit Limit
-                      </ThemedText>
-                      <ThemedText
-                        style={[
-                          styles.subLabel,
-                          { color: currColors.textSecondary },
-                        ]}
-                      >
-                        Maximum sanctioned limit
-                      </ThemedText>
-                    </View>
-                    <View style={styles.amountInputWrap}>
-                      <ThemedText
-                        style={[
-                          styles.currencyPrefix,
-                          { color: currColors.textSecondary },
-                        ]}
-                      >
-                        ₹
-                      </ThemedText>
-                      <TextInput
-                        style={[
-                          styles.amountInput,
-                          { color: currColors.text },
-                        ]}
-                        placeholder="0"
-                        placeholderTextColor={currColors.textSecondary}
-                        keyboardType="numeric"
-                        value={creditLimit}
-                        onChangeText={(val) =>
-                          setCreditLimit(formatIndianAmount(val))
-                        }
-                        textAlign="right"
-                      />
-                    </View>
-                  </View>
-
-                  {/* Real-time Utilization Indicator */}
-                  {parsedLimitNum > 0 && (
-                    <View
-                      style={[
-                        styles.utilizationCard,
-                        {
-                          backgroundColor: isDark
-                            ? currColors.cardSecondary
-                            : '#F9FAFB',
-                          borderColor: currColors.border,
-                        },
-                      ]}
-                    >
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                        }}
-                      >
-                        <View
-                          style={{
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            gap: 6,
-                          }}
-                        >
-                          {utilizationRate > 70 ? (
-                            <AlertCircle size={15} color="#DC2626" />
-                          ) : (
-                            <ShieldCheck
-                              size={15}
-                              color={
-                                utilizationRate > 30 ? '#D97706' : '#16A34A'
-                              }
-                            />
-                          )}
-                          <ThemedText
-                            style={[
-                              styles.utilizationLabel,
-                              {
-                                color:
-                                  utilizationRate > 70
-                                    ? '#DC2626'
-                                    : utilizationRate > 30
-                                    ? '#B45309'
-                                    : '#15803D',
-                              },
-                            ]}
-                          >
-                            {utilizationRate}% Utilization (
-                            {utilizationRate <= 30
-                              ? 'Healthy'
-                              : utilizationRate <= 70
-                              ? 'Moderate'
-                              : 'High'}
-                            )
-                          </ThemedText>
-                        </View>
-                        <ThemedText
-                          style={[
-                            styles.availableLimitText,
-                            {
-                              color:
-                                utilizationRate > 70
-                                  ? '#DC2626'
-                                  : utilizationRate > 30
-                                  ? '#B45309'
-                                  : '#15803D',
-                            },
-                          ]}
-                        >
-                          ₹
-                          {Math.max(
-                            0,
-                            parsedLimitNum - parsedOutstandingNum
-                          ).toLocaleString('en-IN')}{' '}
-                          Available
-                        </ThemedText>
-                      </View>
-
-                      {/* Bar indicator */}
-                      <View style={styles.utilizationTrack}>
-                        <View
-                          style={[
-                            styles.utilizationFill,
-                            {
-                              width: `${Math.min(
-                                100,
-                                Math.max(0, utilizationRate)
-                              )}%`,
-                              backgroundColor:
-                                utilizationRate > 70
-                                  ? '#DC2626'
-                                  : utilizationRate > 30
-                                  ? '#F59E0B'
-                                  : '#16A34A',
-                            },
-                          ]}
-                        />
-                      </View>
-                    </View>
-                  )}
-                </>
-              ) : (
-                /* Standard Balance Input */
-                <>
-                  <View style={[styles.formRow, styles.formRowLast]}>
-                    <View style={{ flex: 1, paddingRight: 8 }}>
-                      <ThemedText
-                        style={[styles.label, { color: currColors.text }]}
-                      >
-                        {type === 'payable'
-                          ? 'Amount Currently Owed'
-                          : type === 'receivable'
-                          ? 'Amount Lent Out'
-                          : 'Starting Balance'}
-                      </ThemedText>
-                      <ThemedText
-                        style={[
-                          styles.subLabel,
-                          { color: currColors.textSecondary },
-                        ]}
-                      >
-                        {type === 'payable'
-                          ? 'Debt balance you owe'
-                          : type === 'receivable'
-                          ? 'Asset balance due to you'
-                          : 'Opening ledger balance'}
-                      </ThemedText>
-                    </View>
-                    <View style={styles.amountInputWrap}>
-                      <ThemedText
-                        style={[
-                          styles.currencyPrefix,
-                          { color: currColors.textSecondary },
-                        ]}
-                      >
-                        ₹
-                      </ThemedText>
-                      <TextInput
-                        style={[
-                          styles.amountInput,
-                          { color: currColors.text },
-                        ]}
-                        placeholder="0"
-                        placeholderTextColor={currColors.textSecondary}
-                        keyboardType="numeric"
-                        value={balance}
-                        onChangeText={(val) =>
-                          setBalance(formatIndianAmount(val))
-                        }
-                        textAlign="right"
-                      />
-                    </View>
-                  </View>
-                </>
-              )}
-            </View>
-
-            {/* 4. PREFERENCES GROUP */}
-            <ThemedText
-              style={[styles.groupLabel, { color: currColors.textSecondary }]}
-            >
-              PREFERENCES
-            </ThemedText>
-            <View
-              style={[styles.formGroup, { backgroundColor: currColors.card }]}
-            >
+              {/* Include in Net Worth */}
               <View style={[styles.formRow, styles.formRowLast]}>
-                <View style={{ flex: 1, paddingRight: 16 }}>
-                  <ThemedText
-                    style={[styles.label, { color: currColors.text }]}
-                  >
-                    Include in Net Worth
-                  </ThemedText>
-                  <ThemedText
-                    style={[
-                      styles.subLabel,
-                      { color: currColors.textSecondary },
-                    ]}
-                  >
-                    Aggregates balance into total assets & liabilities
-                  </ThemedText>
-                </View>
+                <ThemedText style={[styles.label, { color: currColors.text, flex: 1 }]}>
+                  Include in Net Worth
+                </ThemedText>
                 <Switch
                   value={includeInAssets}
                   onValueChange={(val) => {
@@ -1056,7 +768,7 @@ export default function AddAccountScreen() {
                   thumbColor="#FFFFFF"
                 />
               </View>
-            </View>
+            </Animated.View>
           </ScrollView>
         </KeyboardAvoidingView>
       </View>
@@ -1458,7 +1170,7 @@ export default function AddAccountScreen() {
             <Search size={18} color={currColors.textSecondary} />
             <TextInput
               style={[styles.searchInput, { color: currColors.text }]}
-              placeholder="Search 80+ 3D objects (cash, wallet, safe)..."
+              placeholder="Search 3D icons..."
               placeholderTextColor={currColors.textSecondary}
               value={iconSearchQuery}
               onChangeText={setIconSearchQuery}
@@ -1544,7 +1256,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 12,
-    borderBottomWidth: 1,
   },
   headerTitle: {
     fontSize: 17,
@@ -1571,6 +1282,47 @@ const styles = StyleSheet.create({
   },
   saveButtonText: {
     fontWeight: '600',
+  },
+  heroInputSection: {
+    alignItems: 'center',
+    paddingVertical: 18,
+    marginBottom: 8,
+  },
+  heroLogoBtn: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+  heroNameInput: {
+    fontSize: 20,
+    fontFamily: 'Outfit_600SemiBold',
+    width: '100%',
+    paddingHorizontal: 16,
+    marginBottom: 8,
+  },
+  heroAmountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroCurrency: {
+    fontSize: 26,
+    fontFamily: 'Outfit_500Medium',
+    marginRight: 4,
+  },
+  heroAmountInput: {
+    fontSize: 34,
+    fontFamily: 'Outfit_600SemiBold',
+    minWidth: 56,
+    textAlign: 'center',
+  },
+  heroCaption: {
+    fontSize: 12,
+    fontFamily: 'Outfit_400Regular',
+    marginTop: 4,
   },
   scrollContent: {
     paddingTop: 16,

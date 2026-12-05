@@ -334,7 +334,7 @@ export default function AddSubscriptionScreen() {
                       fontSize: 16,
                     },
                   ]}
-                  placeholder="e.g. Netflix, Spotify, Amazon Prime"
+                  placeholder="e.g. Netflix, Spotify"
                   placeholderTextColor={currColors.textSecondary}
                   value={name}
                   onChangeText={handleNameChange}
@@ -732,7 +732,7 @@ export default function AddSubscriptionScreen() {
             <Search size={18} color={currColors.textSecondary} />
             <TextInput
               style={[styles.searchInput, { color: currColors.text }]}
-              placeholder="Search 80+ 3D objects (tv, music, cloud)..."
+              placeholder="Search 3D icons..."
               placeholderTextColor={currColors.textSecondary}
               value={iconSearch}
               onChangeText={setIconSearch}

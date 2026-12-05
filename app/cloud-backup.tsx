@@ -383,7 +383,7 @@ export default function CloudBackupScreen() {
             </View>
             <ThemedText type="semiBold" style={[styles.authTitle, { color: currColors.text }]}>Cloud Sync Offline</ThemedText>
             <ThemedText style={[styles.authSubtitle, { color: currColors.textSecondary }]}>
-              Sign in with Google to save your portfolio, accounts, and budgets safely in the cloud and sync them across devices.
+              Sign in with Google to back up and sync across devices.
             </ThemedText>
 
             <TouchableOpacity

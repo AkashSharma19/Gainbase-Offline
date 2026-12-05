@@ -13,6 +13,17 @@ import {
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, {
+  Easing,
+  FadeIn,
+  LinearTransition,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+  interpolate,
+  Extrapolation,
+} from 'react-native-reanimated';
 import { Svg, Path, Line } from 'react-native-svg';
 import {
   SlidersHorizontal,
@@ -44,6 +55,80 @@ type DateRangeKey =
   | 'last_90_days'
   | 'this_year'
   | 'all';
+
+function AnimatedCategoryCard({
+  name,
+  amountLabel,
+  isSelected,
+  cardColor,
+  borderColor,
+  textColor,
+  subTextColor,
+  onPress,
+}: {
+  name: string;
+  amountLabel: string;
+  isSelected: boolean;
+  cardColor: string;
+  borderColor: string;
+  textColor: string;
+  subTextColor: string;
+  onPress: () => void;
+}) {
+  const pressScale = useSharedValue(1);
+  const animatedCardStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: pressScale.value }],
+  }));
+
+  return (
+    <Animated.View style={animatedCardStyle}>
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPressIn={() => {
+          pressScale.value = withTiming(0.97, {
+            duration: 100,
+            easing: Easing.out(Easing.quad),
+          });
+        }}
+        onPressOut={() => {
+          pressScale.value = withTiming(1, {
+            duration: 140,
+            easing: Easing.out(Easing.quad),
+          });
+        }}
+        onPress={onPress}
+        style={[
+          styles.categorySummaryCard,
+          {
+            backgroundColor: cardColor,
+            borderColor: isSelected ? borderColor : 'transparent',
+            borderWidth: isSelected ? 1.5 : 0,
+          },
+        ]}
+      >
+        <Category3DIcon
+          name={name}
+          icon={name === 'Transfer' ? 'transfer' : undefined}
+          size={30}
+        />
+        <View style={{ marginTop: 14 }}>
+          <ThemedText
+            style={[styles.categoryCardLabel, { color: subTextColor }]}
+            numberOfLines={1}
+          >
+            {name}
+          </ThemedText>
+          <ThemedText
+            style={[styles.categoryCardAmount, { color: textColor }]}
+            numberOfLines={1}
+          >
+            {amountLabel}
+          </ThemedText>
+        </View>
+      </TouchableOpacity>
+    </Animated.View>
+  );
+}
 
 export default function AllTransactionsScreen() {
   const router = useRouter();
@@ -312,48 +397,30 @@ export default function AllTransactionsScreen() {
     return [...list].sort((a, b) => b.date.localeCompare(a.date));
   }, [moneyTransactions, activeFilter, dateRange, selectedCategory, isWithinDateRange]);
 
-  // Helper for human-friendly group date header
-  const getGroupDateLabel = (dateStr: string) => {
+  // Top category summary cards for the current date range & type filter
+  const categorySummaryCards = useMemo(() => {
+    const map: Record<string, number> = {};
+    moneyTransactions.forEach((tx) => {
+      if (activeFilter !== 'all' && tx.type !== activeFilter) return;
+      if (!isWithinDateRange(tx.date, dateRange)) return;
+      const key = tx.type === 'transfer' ? 'Transfer' : tx.category || 'Other';
+      map[key] = (map[key] || 0) + tx.amount;
+    });
+    return Object.entries(map)
+      .map(([name, total]) => ({ name, total }))
+      .sort((a, b) => b.total - a.total);
+  }, [moneyTransactions, activeFilter, dateRange, isWithinDateRange]);
+
+  // Helper for compact row date (e.g. "10 Jan" or "10 Jan 2025")
+  const formatRowDate = (dateStr: string) => {
     const d = new Date(dateStr);
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const txDate = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-
-    const diffDays = Math.round((today.getTime() - txDate.getTime()) / (1000 * 60 * 60 * 24));
-
-    if (diffDays === 0) return 'Today';
-    if (diffDays === 1) return 'Yesterday';
-
+    const currentYear = new Date().getFullYear();
     return d.toLocaleDateString('en-GB', {
       day: 'numeric',
       month: 'short',
-      year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric',
+      year: d.getFullYear() === currentYear ? undefined : 'numeric',
     });
   };
-
-  // Group filtered transactions by day
-  const groupedTransactions = useMemo(() => {
-    const map: Record<string, typeof filteredTxs> = {};
-    const order: string[] = [];
-
-    filteredTxs.forEach((tx) => {
-      const d = new Date(tx.date);
-      const dateKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-        d.getDate()
-      ).padStart(2, '0')}`;
-      if (!map[dateKey]) {
-        map[dateKey] = [];
-        order.push(dateKey);
-      }
-      map[dateKey].push(tx);
-    });
-
-    return order.map((dateKey) => ({
-      dateKey,
-      label: getGroupDateLabel(map[dateKey][0].date),
-      data: map[dateKey],
-    }));
-  }, [filteredTxs]);
 
   // Period stats (respects date range and category filter, evaluating full income & expense)
   const periodStats = useMemo(() => {
@@ -390,6 +457,22 @@ export default function AllTransactionsScreen() {
     const prefix = val < 0 ? '-' : '';
     const symbol = showCurrencySymbol ? '₹' : '';
     return `${prefix}${symbol}${formatted}`;
+  };
+
+  const formatCompactAmount = (val: number) => {
+    if (isPrivacyMode) return '••••••';
+    const abs = Math.abs(val);
+    const prefix = val < 0 ? '-' : '';
+    const symbol = showCurrencySymbol ? '₹' : '';
+    if (abs >= 10000000) {
+      const cr = (abs / 10000000).toFixed(2).replace(/\.00$/, '');
+      return `${prefix}${symbol}${cr} Cr`;
+    }
+    if (abs >= 100000) {
+      const l = (abs / 100000).toFixed(2).replace(/\.00$/, '');
+      return `${prefix}${symbol}${l} L`;
+    }
+    return formatAmount(val);
   };
 
   const handleHaptic = () => {
@@ -430,10 +513,10 @@ export default function AllTransactionsScreen() {
     };
 
     const getHeroLabel = () => {
-      if (activeFilter === 'expense') return 'TOTAL SPENT';
-      if (activeFilter === 'income') return 'TOTAL INCOME';
-      if (activeFilter === 'transfer') return 'TOTAL TRANSFERS';
-      return 'NET CASH FLOW';
+      if (activeFilter === 'expense') return 'SPENT';
+      if (activeFilter === 'income') return 'INCOME';
+      if (activeFilter === 'transfer') return 'TRANSFERS';
+      return 'NET FLOW';
     };
 
     const getHeroValue = () => {
@@ -577,9 +660,26 @@ export default function AllTransactionsScreen() {
 
   const headerTopPadding = Math.max(insets.top, Platform.OS === 'ios' ? 56 : 32);
 
+  const scrollY = useSharedValue(0);
+  const fabScale = useSharedValue(1);
+
+  const scrollHandler = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      scrollY.value = event.contentOffset.y;
+    },
+  });
+
+  const headerDividerStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(scrollY.value, [4, 20], [0, 1], Extrapolation.CLAMP),
+  }));
+
+  const fabAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: fabScale.value }],
+  }));
+
   return (
     <View style={[styles.container, { backgroundColor: currColors.background }]}>
-      {/* ─── Header matching Signature EMIs & AI Chat Standard ─── */}
+      {/* ─── Minimal Header ─── */}
       <View style={[styles.header, { paddingTop: headerTopPadding }]}>
         <BackButton
           onPress={() => {
@@ -591,28 +691,9 @@ export default function AllTransactionsScreen() {
           }}
         />
 
-        <View style={styles.headerTitleWrap}>
-          <ThemedText style={[styles.headerTitle, { color: currColors.text }]}>
-            Transactions
-          </ThemedText>
-          <View
-            style={[
-              styles.countBadge,
-              {
-                backgroundColor: currColors.cardSecondary,
-              },
-            ]}
-          >
-            <ThemedText
-              style={[
-                styles.countBadgeText,
-                { color: currColors.text },
-              ]}
-            >
-              {filteredTxs.length}
-            </ThemedText>
-          </View>
-        </View>
+        <ThemedText style={[styles.headerTitle, { color: currColors.text }]}>
+          All Transactions
+        </ThemedText>
 
         {/* Right Filter Trigger Action */}
         <TouchableOpacity
@@ -621,7 +702,7 @@ export default function AllTransactionsScreen() {
             {
               backgroundColor: isFilterActive
                 ? (isDark ? '#2C2C2E' : '#EFEFF4')
-                : (isDark ? currColors.card : '#F3F4F6'),
+                : 'transparent',
             },
           ]}
           onPress={() => {
@@ -630,15 +711,33 @@ export default function AllTransactionsScreen() {
           }}
           activeOpacity={0.7}
         >
-          <SlidersHorizontal
-            size={18}
+          <Calendar
+            size={20}
             color={isFilterActive ? currColors.tintMoney : currColors.text}
           />
           {isFilterActive && <View style={styles.activeFilterDot} />}
         </TouchableOpacity>
+
+        {/* Scroll-aware subtle bottom divider */}
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            {
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: StyleSheet.hairlineWidth,
+              backgroundColor: currColors.border,
+            },
+            headerDividerStyle,
+          ]}
+        />
       </View>
 
-      <ScrollView
+      <Animated.ScrollView
+        onScroll={scrollHandler}
+        scrollEventThrottle={16}
         contentContainerStyle={[
           styles.scrollContent,
           { paddingBottom: Math.max(insets.bottom, 24) + 64 },
@@ -646,127 +745,34 @@ export default function AllTransactionsScreen() {
         showsVerticalScrollIndicator={false}
         bounces={true}
       >
-        {/* ─── Streamlined Top Ticket Hero Card ─── */}
-        {renderTicketHeroCard()}
-
-        {/* ─── Compact Segmented Capsule Type Switcher ─── */}
-        <View style={styles.typeSwitcherWrap}>
-          <View
-            style={[
-              styles.typeSwitcherTrack,
-              {
-                backgroundColor: isDark ? currColors.card : '#F3F4F6',
-                borderColor: currColors.border,
-              },
-            ]}
+        {/* ─── Horizontal Category Summary Cards ─── */}
+        {categorySummaryCards.length > 0 && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.categoryCardsScroll}
+            style={{ marginBottom: 14 }}
           >
-            {(
-              [
-                { key: 'all', label: 'All' },
-                { key: 'expense', label: 'Spent' },
-                { key: 'income', label: 'Income' },
-                { key: 'transfer', label: 'Transfer' },
-              ] as const
-            ).map((tab) => {
-              const isSelected = activeFilter === tab.key;
-              return (
-                <TouchableOpacity
-                  key={tab.key}
-                  style={[
-                    styles.typeSwitcherPill,
-                    isSelected && {
-                      backgroundColor: isDark ? '#FFFFFF' : '#1C1917',
-                      shadowColor: '#000',
-                      shadowOffset: { width: 0, height: 1 },
-                      shadowOpacity: 0.12,
-                      shadowRadius: 2,
-                      elevation: 2,
-                    },
-                  ]}
-                  onPress={() => {
-                    handleHaptic();
-                    setActiveFilter(tab.key);
-                    setSelectedCategory(null);
-                  }}
-                  activeOpacity={0.8}
-                >
-                  <ThemedText
-                    style={[
-                      styles.typeSwitcherPillText,
-                      {
-                        color: isSelected
-                          ? isDark
-                            ? '#000000'
-                            : '#FFFFFF'
-                          : currColors.textSecondary,
-                        fontFamily: isSelected ? 'Outfit_600SemiBold' : 'Outfit_500Medium',
-                      },
-                    ]}
-                  >
-                    {tab.label}
-                  </ThemedText>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </View>
-
-        {/* ─── Active Filters Summary Chips (Only when non-default filter active) ─── */}
-        {activeFilters.length > 0 && (
-          <View style={styles.activeFiltersSummary}>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              bounces={false}
-              contentContainerStyle={styles.activeFiltersScroll}
-            >
-              {activeFilters.map((filter) => (
-                <TouchableOpacity
-                  key={filter.key}
-                  style={[
-                    styles.summaryChip,
-                    {
-                      backgroundColor: currColors.cardSecondary,
-                      borderColor: currColors.border,
-                    },
-                  ]}
-                  onPress={() => {
-                    handleHaptic();
-                    filter.onClear();
-                  }}
-                >
-                  <ThemedText
-                    style={[
-                      styles.summaryChipText,
-                      { color: currColors.text },
-                    ]}
-                  >
-                    {filter.label}
-                  </ThemedText>
-                  <X
-                    size={10}
-                    color={currColors.textSecondary}
-                    style={{ marginLeft: 4 }}
-                  />
-                </TouchableOpacity>
-              ))}
-              <TouchableOpacity
+            {categorySummaryCards.map((cat) => (
+              <AnimatedCategoryCard
+                key={cat.name}
+                name={cat.name}
+                amountLabel={formatCompactAmount(cat.total)}
+                isSelected={selectedCategory === cat.name}
+                cardColor={currColors.card}
+                borderColor={currColors.tintMoney}
+                textColor={currColors.text}
+                subTextColor={currColors.textSecondary}
                 onPress={() => {
                   handleHaptic();
-                  setActiveFilter('all');
-                  setDateRange('this_month');
-                  setSelectedCategory(null);
-                  setCustomRange(null);
+                  setSelectedCategory(selectedCategory === cat.name ? null : cat.name);
                 }}
-                style={styles.clearAllBtn}
-              >
-                <ThemedText style={styles.clearAllText}>Clear All</ThemedText>
-              </TouchableOpacity>
-            </ScrollView>
-          </View>
+              />
+            ))}
+          </ScrollView>
         )}
 
-        {/* ─── Transaction Groups or Empty State ─── */}
+        {/* ─── Flat Borderless Transaction List or Empty State ─── */}
         {filteredTxs.length === 0 ? (
           <View
             style={[
@@ -795,7 +801,7 @@ export default function AllTransactionsScreen() {
                 marginBottom: 4,
               }}
             >
-              No Transactions Found
+              No Transactions
             </ThemedText>
             <ThemedText
               style={{
@@ -809,8 +815,8 @@ export default function AllTransactionsScreen() {
               }}
             >
               {isFilterActive
-                ? 'Try adjusting your date range or category filters.'
-                : 'Start tracking your spending and income by logging your first transaction.'}
+                ? 'Try adjusting your filters.'
+                : 'Tap + to add your first transaction.'}
             </ThemedText>
             <TouchableOpacity
               onPress={() => {
@@ -829,156 +835,125 @@ export default function AllTransactionsScreen() {
                   { color: isDark ? '#000000' : '#FFFFFF' },
                 ]}
               >
-                + Log Transaction
+                + Add
               </ThemedText>
             </TouchableOpacity>
           </View>
         ) : (
-          <View style={styles.groupsContainer}>
-            {groupedTransactions.map((group) => (
-              <View key={group.dateKey} style={styles.dateGroupWrapper}>
-                {/* Clean, De-cluttered Date Header */}
-                <ThemedText
-                  style={[styles.dateGroupHeader, { color: currColors.textSecondary }]}
+          <View style={styles.flatListContainer}>
+            {filteredTxs.map((tx) => {
+              const isIncome = tx.type === 'income';
+              const isExpense = tx.type === 'expense';
+              const isTransfer = tx.type === 'transfer';
+
+              const primaryTitle =
+                tx.note && tx.note.trim()
+                  ? tx.note.trim()
+                  : isTransfer
+                  ? 'Transfer'
+                  : tx.category;
+
+              return (
+                <Animated.View
+                  key={tx.id}
+                  entering={FadeIn.duration(180)}
+                  layout={LinearTransition.duration(200).easing(Easing.out(Easing.cubic))}
                 >
-                  {group.label}
-                </ThemedText>
+                  <TouchableOpacity
+                    style={styles.flatTxRow}
+                    activeOpacity={0.7}
+                    onPress={() => {
+                      handleHaptic();
+                      router.push({
+                        pathname: '/add-money-transaction',
+                        params: { id: tx.id },
+                      });
+                    }}
+                    onLongPress={() => handleDeleteTransaction(tx.id)}
+                  >
+                    <View style={styles.txRowLeft}>
+                      <Category3DIcon
+                        name={isTransfer ? 'Transfer' : tx.category}
+                        icon={isTransfer ? 'transfer' : undefined}
+                        size={38}
+                        style={{ marginRight: 14 }}
+                      />
+                      <View style={styles.txInfoCol}>
+                        <ThemedText
+                          style={[styles.txPrimaryText, { color: currColors.text }]}
+                          numberOfLines={1}
+                        >
+                          {primaryTitle}
+                        </ThemedText>
+                        <ThemedText
+                          style={[
+                            styles.txSecondaryText,
+                            { color: currColors.textSecondary },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {formatRowDate(tx.date)}
+                        </ThemedText>
+                      </View>
+                    </View>
 
-                {/* Connected Card Group Container */}
-                <View
-                  style={[
-                    styles.dateGroupCard,
-                    {
-                      backgroundColor: currColors.card,
-                    },
-                  ]}
-                >
-                  {group.data.map((tx, index) => {
-                    const account = accounts.find((a) => a.id === tx.accountId);
-                    const toAccount = tx.toAccountId
-                      ? accounts.find((a) => a.id === tx.toAccountId)
-                      : null;
-
-                    const isIncome = tx.type === 'income';
-                    const isExpense = tx.type === 'expense';
-                    const isTransfer = tx.type === 'transfer';
-                    const isLast = index === group.data.length - 1;
-
-                    // Primary Title
-                    const primaryTitle =
-                      tx.note && tx.note.trim()
-                        ? tx.note.trim()
-                        : isTransfer
-                        ? 'Transfer'
-                        : tx.category;
-
-                    // Secondary Subtitle
-                    const secondarySubtitle =
-                      tx.note && tx.note.trim()
-                        ? isTransfer
-                          ? `${account?.name || 'Account'} → ${toAccount?.name || 'Account'}`
-                          : `${tx.category}${account?.name ? ` • ${account.name}` : ''}`
-                        : isTransfer
-                        ? `${account?.name || 'Account'} → ${toAccount?.name || 'Account'}`
-                        : account?.name || '';
-
-                    return (
-                      <TouchableOpacity
-                        key={tx.id}
+                    <View style={styles.txRowRight}>
+                      <ThemedText
                         style={[
-                          styles.txRowItem,
+                          styles.txAmountText,
                           {
-                            borderBottomColor: currColors.border,
-                            borderBottomWidth: isLast ? 0 : StyleSheet.hairlineWidth,
+                            color: isIncome
+                              ? isDark
+                                ? '#30D158'
+                                : '#15803D'
+                              : isExpense
+                              ? currColors.text
+                              : isDark
+                              ? '#0A84FF'
+                              : '#007AFF',
                           },
                         ]}
-                        activeOpacity={0.7}
-                        onPress={() => {
-                          handleHaptic();
-                          router.push({
-                            pathname: '/add-money-transaction',
-                            params: { id: tx.id },
-                          });
-                        }}
-                        onLongPress={() => handleDeleteTransaction(tx.id)}
                       >
-                        <View style={styles.txRowLeft}>
-                          <Category3DIcon
-                            name={isTransfer ? 'Transfer' : tx.category}
-                            icon={isTransfer ? 'transfer' : undefined}
-                            size={36}
-                            style={{ marginRight: 12 }}
-                          />
-                          <View style={styles.txInfoCol}>
-                            <ThemedText
-                              style={[styles.txPrimaryText, { color: currColors.text }]}
-                              numberOfLines={1}
-                            >
-                              {primaryTitle}
-                            </ThemedText>
-                            <ThemedText
-                              style={[
-                                styles.txSecondaryText,
-                                { color: currColors.textSecondary },
-                              ]}
-                              numberOfLines={1}
-                            >
-                              {secondarySubtitle}
-                            </ThemedText>
-                          </View>
-                        </View>
-
-                        {/* Clean Text Amount (No bulky pill badge) */}
-                        <View style={styles.txRowRight}>
-                          <ThemedText
-                            style={[
-                              styles.txAmountText,
-                              {
-                                color: isIncome
-                                  ? isDark
-                                    ? '#30D158'
-                                    : '#15803D'
-                                  : isExpense
-                                  ? isDark
-                                    ? '#FF453A'
-                                    : '#BE123C'
-                                  : isDark
-                                  ? '#0A84FF'
-                                  : '#007AFF',
-                              },
-                            ]}
-                          >
-                            {isIncome ? '+' : isExpense ? '-' : ''}
-                            {formatAmount(tx.amount)}
-                          </ThemedText>
-                        </View>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </View>
-            ))}
+                        {isIncome ? '+' : isExpense ? '-' : ''}
+                        {formatAmount(tx.amount)}
+                      </ThemedText>
+                    </View>
+                  </TouchableOpacity>
+                </Animated.View>
+              );
+            })}
           </View>
         )}
-      </ScrollView>
+      </Animated.ScrollView>
 
       {/* ─── Floating Action Button (+ Log Transaction) ─── */}
-      <TouchableOpacity
+      <Animated.View
         style={[
           styles.floatingAddBtn,
           {
             backgroundColor: isDark ? currColors.tintMoney : '#00876E',
             bottom: Math.max(insets.bottom, 16) + 16,
           },
+          fabAnimatedStyle,
         ]}
-        activeOpacity={0.85}
-        onPress={() => {
-          handleHaptic();
-          router.push('/add-money-transaction');
-        }}
       >
-        <Plus size={24} color={isDark ? '#003328' : '#FFFFFF'} strokeWidth={2.6} />
-      </TouchableOpacity>
+        <TouchableOpacity
+          style={{ width: '100%', height: '100%', justifyContent: 'center', alignItems: 'center' }}
+          activeOpacity={0.85}
+          onPressIn={() => {
+            fabScale.value = withTiming(0.94, { duration: 100, easing: Easing.out(Easing.quad) });
+          }}
+          onPressOut={() => {
+            fabScale.value = withTiming(1, { duration: 140, easing: Easing.out(Easing.quad) });
+          }}
+          onPress={() => {
+            handleHaptic();
+            router.push('/add-money-transaction');
+          }}
+        >
+          <Plus size={24} color={isDark ? '#003328' : '#FFFFFF'} strokeWidth={2.6} />
+        </TouchableOpacity>
+      </Animated.View>
 
       {/* ─── Filters Bottom Sheet Modal ─── */}
       <Modal
@@ -1011,57 +986,76 @@ export default function AllTransactionsScreen() {
                 {/* Modal Header */}
                 <View style={styles.modalHeader}>
                   <ThemedText style={[styles.modalTitle, { color: currColors.text }]}>
-                    Filter Transactions
+                    Filters
                   </ThemedText>
-                  <TouchableOpacity
-                    style={[
-                      styles.modalCloseBtn,
-                      { backgroundColor: currColors.cardSecondary },
-                    ]}
-                    onPress={() => setFilterModalVisible(false)}
-                  >
-                    <X size={16} color={currColors.text} />
-                  </TouchableOpacity>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    {isFilterActive && (
+                      <TouchableOpacity
+                        onPress={() => {
+                          handleHaptic();
+                          setCustomRange(null);
+                          setActiveFilter('all');
+                          setDateRange('this_month');
+                          setSelectedCategory(null);
+                        }}
+                        activeOpacity={0.7}
+                      >
+                        <ThemedText
+                          style={{
+                            fontSize: 13,
+                            fontFamily: 'Outfit_600SemiBold',
+                            color: currColors.tintMoney,
+                          }}
+                        >
+                          Reset
+                        </ThemedText>
+                      </TouchableOpacity>
+                    )}
+                    <TouchableOpacity
+                      style={[
+                        styles.modalCloseBtn,
+                        { backgroundColor: currColors.cardSecondary },
+                      ]}
+                      onPress={() => setFilterModalVisible(false)}
+                    >
+                      <X size={16} color={currColors.text} />
+                    </TouchableOpacity>
+                  </View>
                 </View>
 
-                <ScrollView
-                  showsVerticalScrollIndicator={false}
-                  contentContainerStyle={styles.modalScroll}
-                >
-                  {/* Section 1: Transaction Type */}
+                <View style={styles.modalScroll}>
+                  {/* Section 1: Type (Single-row Segmented Pill) */}
                   <View style={styles.modalSection}>
                     <ThemedText
                       style={[styles.sectionTitle, { color: currColors.textSecondary }]}
                     >
-                      TRANSACTION TYPE
+                      TYPE
                     </ThemedText>
-                    <View style={styles.typeGrid}>
+                    <View
+                      style={[
+                        styles.typeSwitcherTrack,
+                        {
+                          backgroundColor: currColors.cardSecondary,
+                          borderColor: currColors.border,
+                        },
+                      ]}
+                    >
                       {(
                         [
-                          { key: 'all', label: 'All', icon: Layers },
-                          { key: 'expense', label: 'Spent', icon: ArrowUpRight },
-                          { key: 'income', label: 'Income', icon: ArrowDownLeft },
-                          { key: 'transfer', label: 'Transfer', icon: ArrowRightLeft },
+                          { key: 'all', label: 'All' },
+                          { key: 'expense', label: 'Spent' },
+                          { key: 'income', label: 'Income' },
+                          { key: 'transfer', label: 'Transfer' },
                         ] as const
                       ).map((filter) => {
-                        const IconComponent = filter.icon;
                         const isSelected = activeFilter === filter.key;
                         return (
                           <TouchableOpacity
                             key={filter.key}
                             style={[
-                              styles.modalGridButton,
-                              {
-                                backgroundColor: isSelected
-                                  ? isDark
-                                    ? '#FFFFFF'
-                                    : '#1C1917'
-                                  : currColors.cardSecondary,
-                                borderColor: isSelected
-                                  ? isDark
-                                    ? '#FFFFFF'
-                                    : '#1C1917'
-                                  : currColors.border,
+                              styles.typeSwitcherPill,
+                              isSelected && {
+                                backgroundColor: isDark ? '#FFFFFF' : '#1C1917',
                               },
                             ]}
                             onPress={() => {
@@ -1070,20 +1064,9 @@ export default function AllTransactionsScreen() {
                               setSelectedCategory(null);
                             }}
                           >
-                            <IconComponent
-                              size={14}
-                              color={
-                                isSelected
-                                  ? isDark
-                                    ? '#000000'
-                                    : '#FFFFFF'
-                                  : currColors.textSecondary
-                              }
-                              style={{ marginRight: 6 }}
-                            />
                             <ThemedText
                               style={[
-                                styles.modalGridButtonText,
+                                styles.typeSwitcherPillText,
                                 {
                                   color: isSelected
                                     ? isDark
@@ -1104,20 +1087,20 @@ export default function AllTransactionsScreen() {
                     </View>
                   </View>
 
-                  {/* Section 2: Date Range Presets */}
+                  {/* Section 2: Period (Clean Pills, No Repeated Icons) */}
                   <View style={styles.modalSection}>
                     <ThemedText
                       style={[styles.sectionTitle, { color: currColors.textSecondary }]}
                     >
-                      DATE RANGE
+                      PERIOD
                     </ThemedText>
-                    <View style={styles.presetsGrid}>
+                    <View style={styles.categoriesWrap}>
                       {(
                         [
                           { key: 'this_month', label: 'This Month' },
                           { key: 'this_week', label: 'This Week' },
-                          { key: 'last_30_days', label: 'Last 30 Days' },
-                          { key: 'last_90_days', label: 'Last 90 Days' },
+                          { key: 'last_30_days', label: '30 Days' },
+                          { key: 'last_90_days', label: '90 Days' },
                           { key: 'this_year', label: 'This Year' },
                           { key: 'all', label: 'All Time' },
                         ] as const
@@ -1127,9 +1110,8 @@ export default function AllTransactionsScreen() {
                           <TouchableOpacity
                             key={preset.key}
                             style={[
-                              styles.modalGridButton,
+                              styles.categoryTag,
                               {
-                                width: '48%',
                                 backgroundColor: isSelected
                                   ? isDark
                                     ? '#FFFFFF'
@@ -1139,7 +1121,7 @@ export default function AllTransactionsScreen() {
                                   ? isDark
                                     ? '#FFFFFF'
                                     : '#1C1917'
-                                  : currColors.border,
+                                  : 'transparent',
                               },
                             ]}
                             onPress={() => {
@@ -1148,20 +1130,9 @@ export default function AllTransactionsScreen() {
                               setDateRange(preset.key);
                             }}
                           >
-                            <Calendar
-                              size={14}
-                              color={
-                                isSelected
-                                  ? isDark
-                                    ? '#000000'
-                                    : '#FFFFFF'
-                                  : currColors.textSecondary
-                              }
-                              style={{ marginRight: 6 }}
-                            />
                             <ThemedText
                               style={[
-                                styles.modalGridButtonText,
+                                styles.categoryTagText,
                                 {
                                   color: isSelected
                                     ? isDark
@@ -1182,26 +1153,19 @@ export default function AllTransactionsScreen() {
                     </View>
                   </View>
 
-                  {/* Section 3: Categories */}
-                  <View style={styles.modalSection}>
-                    <ThemedText
-                      style={[styles.sectionTitle, { color: currColors.textSecondary }]}
-                    >
-                      CATEGORY
-                    </ThemedText>
-                    {availableCategories.length === 0 ? (
+                  {/* Section 3: Category (Single Horizontal Row) */}
+                  {availableCategories.length > 0 && (
+                    <View style={[styles.modalSection, { marginBottom: 8 }]}>
                       <ThemedText
-                        style={{
-                          color: currColors.textSecondary,
-                          fontSize: 13,
-                          fontFamily: 'Outfit_400Regular',
-                          marginTop: 4,
-                        }}
+                        style={[styles.sectionTitle, { color: currColors.textSecondary }]}
                       >
-                        No categories available for selected filters.
+                        CATEGORY
                       </ThemedText>
-                    ) : (
-                      <View style={styles.categoriesWrap}>
+                      <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={{ gap: 8 }}
+                      >
                         <TouchableOpacity
                           style={[
                             styles.categoryTag,
@@ -1215,7 +1179,7 @@ export default function AllTransactionsScreen() {
                                 ? isDark
                                   ? '#FFFFFF'
                                   : '#1C1917'
-                                : currColors.border,
+                                : 'transparent',
                             },
                           ]}
                           onPress={() => {
@@ -1238,7 +1202,7 @@ export default function AllTransactionsScreen() {
                               },
                             ]}
                           >
-                            All Categories ({availableCategories.length})
+                            All
                           </ThemedText>
                         </TouchableOpacity>
 
@@ -1259,9 +1223,7 @@ export default function AllTransactionsScreen() {
                                     ? isDark
                                       ? '#FFFFFF'
                                       : '#1C1917'
-                                    : currColors.border,
-                                  flexDirection: 'row',
-                                  alignItems: 'center',
+                                    : 'transparent',
                                 },
                               ]}
                               onPress={() => {
@@ -1269,11 +1231,6 @@ export default function AllTransactionsScreen() {
                                 setSelectedCategory(isSelected ? null : cat);
                               }}
                             >
-                              <Category3DIcon
-                                name={cat}
-                                size={16}
-                                style={{ marginRight: 6 }}
-                              />
                               <ThemedText
                                 style={[
                                   styles.categoryTagText,
@@ -1294,41 +1251,13 @@ export default function AllTransactionsScreen() {
                             </TouchableOpacity>
                           );
                         })}
-                      </View>
-                    )}
-                  </View>
-                </ScrollView>
+                      </ScrollView>
+                    </View>
+                  )}
+                </View>
 
-                {/* Modal Footer Actions */}
-                <View
-                  style={[
-                    styles.modalFooter,
-                    { borderTopColor: currColors.border },
-                  ]}
-                >
-                  <TouchableOpacity
-                    style={[
-                      styles.modalClearBtn,
-                      { borderColor: currColors.border, backgroundColor: currColors.cardSecondary },
-                    ]}
-                    onPress={() => {
-                      handleHaptic();
-                      setCustomRange(null);
-                      setActiveFilter('all');
-                      setDateRange('this_month');
-                      setSelectedCategory(null);
-                    }}
-                  >
-                    <ThemedText
-                      style={[
-                        styles.modalClearBtnText,
-                        { color: currColors.textSecondary },
-                      ]}
-                    >
-                      Reset
-                    </ThemedText>
-                  </TouchableOpacity>
-
+                {/* Single Primary Apply Action */}
+                <View style={[styles.modalFooter, { borderTopWidth: 0, paddingTop: 10 }]}>
                   <TouchableOpacity
                     style={[
                       styles.modalApplyBtn,
@@ -1345,8 +1274,7 @@ export default function AllTransactionsScreen() {
                         { color: isDark ? '#000000' : '#FFFFFF' },
                       ]}
                     >
-                      Show {filteredTxs.length}{' '}
-                      {filteredTxs.length === 1 ? 'Transaction' : 'Transactions'}
+                      Show {filteredTxs.length}
                     </ThemedText>
                   </TouchableOpacity>
                 </View>
@@ -1458,6 +1386,34 @@ const styles = StyleSheet.create({
     color: '#FF3B30',
     fontSize: 11,
     fontFamily: 'Outfit_600SemiBold',
+  },
+  categoryCardsScroll: {
+    paddingHorizontal: 16,
+    gap: 12,
+  },
+  categorySummaryCard: {
+    width: 118,
+    borderRadius: 16,
+    padding: 14,
+    justifyContent: 'space-between',
+  },
+  categoryCardLabel: {
+    fontSize: 12,
+    fontFamily: 'Outfit_400Regular',
+    marginBottom: 2,
+  },
+  categoryCardAmount: {
+    fontSize: 16,
+    fontFamily: 'Outfit_600SemiBold',
+  },
+  flatListContainer: {
+    paddingHorizontal: 20,
+  },
+  flatTxRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 13,
   },
   groupsContainer: {
     paddingHorizontal: 16,

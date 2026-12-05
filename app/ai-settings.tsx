@@ -434,7 +434,7 @@ export default function AiSettingsScreen() {
                   marginRight: 3,
                 }}
               >
-                Get free API key from Google AI Studio
+                Get key from Google AI Studio
               </ThemedText>
               <ArrowUpRight size={12} color={currColors.tint} />
             </TouchableOpacity>
@@ -442,7 +442,7 @@ export default function AiSettingsScreen() {
 
           {/* Section: Select Model */}
           <ThemedText style={[styles.sectionTitle, { color: currColors.textSecondary }]}>
-            SELECT GENERATIVE MODEL
+            MODEL
           </ThemedText>
 
           {/* Interlocking Ribbon Cards Stack */}

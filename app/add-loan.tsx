@@ -1136,7 +1136,7 @@ export default function AddLoanScreen() {
             <Search size={18} color={currColors.textSecondary} />
             <TextInput
               style={[styles.searchInput, { color: currColors.text }]}
-              placeholder="Search 80+ 3D objects (house, car, cash)..."
+              placeholder="Search 3D icons..."
               placeholderTextColor={currColors.textSecondary}
               value={iconSearch}
               onChangeText={setIconSearch}

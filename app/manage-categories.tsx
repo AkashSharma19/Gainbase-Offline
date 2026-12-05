@@ -660,7 +660,7 @@ export default function ManageCategoriesScreen() {
                   <TextInput
                     ref={drawerInputRef}
                     style={[styles.drawerTextInput, { color: currColors.text }]}
-                    placeholder="e.g. Fuel, Spotify, Pet Food, Freelance..."
+                    placeholder="e.g. Fuel, Spotify, Freelance..."
                     placeholderTextColor={currColors.textSecondary}
                     value={formName}
                     onChangeText={handleFormNameChange}
@@ -754,7 +754,7 @@ export default function ManageCategoriesScreen() {
               <Search size={15} color={currColors.textSecondary} style={{ marginRight: 8 }} />
               <TextInput
                 style={[styles.searchBarInput, { color: currColors.text }]}
-                placeholder="Search icons (spotify, netflix, gym, coffee)..."
+                placeholder="Search icons..."
                 placeholderTextColor={currColors.textSecondary}
                 value={iconPickerSearch}
                 onChangeText={setIconPickerSearch}

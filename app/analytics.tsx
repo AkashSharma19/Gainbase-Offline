@@ -145,7 +145,7 @@ export default function AnalyticsScreen() {
             <ThemedText
               style={[styles.emptySubtext, { color: currColors.textSecondary }]}
             >
-              Add some transactions to see your portfolio analytics.
+              Add transactions to view analytics.
             </ThemedText>
           </View>
         </View>
@@ -573,7 +573,7 @@ export default function AnalyticsScreen() {
                 No allocation data
               </ThemedText>
               <ThemedText style={styles.emptySubtext}>
-                No investments found for this dimension.
+                No investments found.
               </ThemedText>
             </View>
           )}

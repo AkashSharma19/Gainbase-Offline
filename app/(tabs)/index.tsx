@@ -661,7 +661,7 @@ export function PortfolioScreen() {
                       paddingHorizontal: 12,
                     }}
                   >
-                    No investment transactions logged yet.
+                    No transactions yet.
                   </ThemedText>
                 </View>
               ) : (

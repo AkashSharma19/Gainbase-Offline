@@ -75,7 +75,7 @@ export default function SettingsScreen() {
                     { color: currColors.textSecondary },
                   ]}
                 >
-                  Choose how the app looks to you
+                  App theme
                 </ThemedText>
               </View>
             </View>
@@ -213,7 +213,7 @@ export default function SettingsScreen() {
                     { color: currColors.textSecondary },
                   ]}
                 >
-                  Display symbols like ₹ in portfolios
+                  Show ₹ symbol
                 </ThemedText>
               </View>
               <Switch

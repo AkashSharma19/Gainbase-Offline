@@ -659,7 +659,7 @@ export default function ExploreScreen() {
                           },
                         ]}
                       >
-                        Searching global stocks on Twelve Data...
+                        Searching...
                       </ThemedText>
                     </>
                   ) : remoteResults.length > 0 ? null : (
@@ -726,7 +726,7 @@ export default function ExploreScreen() {
                             { color: currColors.textSecondary },
                           ]}
                         >
-                          GLOBAL / TWELVE DATA STOCKS
+                          GLOBAL STOCKS
                         </ThemedText>
                       </View>
                       {isSearchingRemote && (

@@ -511,7 +511,7 @@ INSTRUCTIONS:
             </View>
             <ThemedText style={styles.aiHeroTitle}>AI Portfolio Insights</ThemedText>
             <ThemedText style={[styles.aiHeroSubtitle, { color: currColors.textSecondary }]}>
-              Let Gainbase AI analyze your current stock allocations, buys/sells, and sector distributions. It highlights major opportunities, stop-losses, and watch signals based on your actual holdings.
+              Analyze allocations, buys/sells, and sector risks across your holdings.
             </ThemedText>
 
             <TouchableOpacity

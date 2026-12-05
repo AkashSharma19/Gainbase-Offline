@@ -179,7 +179,7 @@ export default function LoansScreen() {
     const isLoans = isLoansView;
     const title = isLoans ? 'MONTHLY EMI' : 'MONTHLY SUBSCRIPTIONS';
     const mainAmount = isLoans ? monthlyEMI : monthlySubBurden;
-    const stubLabel = isLoans ? 'Total Outstanding' : 'Total Amount';
+    const stubLabel = isLoans ? 'Outstanding' : 'Total';
     const stubValue = isLoans
       ? formatAmount(totalOutstanding)
       : formatAmount(totalSubscriptionAmount);
@@ -334,7 +334,7 @@ export default function LoansScreen() {
             {item.name}
           </ThemedText>
           <ThemedText style={[styles.cardSubtitle, { color: currColors.textSecondary }]} numberOfLines={1}>
-            {formatAmount(item.emiAmount)}/monthly{accountSuffix}
+            {formatAmount(item.emiAmount)}/mo{accountSuffix}
           </ThemedText>
         </View>
 
@@ -355,7 +355,7 @@ export default function LoansScreen() {
     const isFirst = index === 0;
     const isLast = index === totalCount - 1;
 
-    const cycleLabel = item.billingCycle ? item.billingCycle.charAt(0).toUpperCase() + item.billingCycle.slice(1) : 'Monthly';
+    const cycleShort = item.billingCycle === 'yearly' ? 'yr' : item.billingCycle === 'quarterly' ? 'qtr' : item.billingCycle === 'weekly' ? 'wk' : 'mo';
     const linkedAccount = item.linkedAccountId ? accounts.find((a) => a.id === item.linkedAccountId) : null;
     const accountSuffix = linkedAccount?.name ? ` · ${linkedAccount.name}` : '';
 
@@ -386,7 +386,7 @@ export default function LoansScreen() {
             {item.name}
           </ThemedText>
           <ThemedText style={[styles.cardSubtitle, { color: currColors.textSecondary }]} numberOfLines={1}>
-            {formatAmount(item.amount)}/{cycleLabel.toLowerCase()}{accountSuffix}
+            {formatAmount(item.amount)}/{cycleShort}{accountSuffix}
           </ThemedText>
         </View>
 
@@ -513,7 +513,7 @@ export default function LoansScreen() {
               <View style={styles.emptyCard}>
                 <Info size={44} color={currColors.textSecondary} style={{ marginBottom: 12, opacity: 0.8 }} />
                 <ThemedText style={{ color: currColors.textSecondary, textAlign: 'center', fontFamily: 'Outfit_400Regular', lineHeight: 22, paddingHorizontal: 16 }}>
-                  No active loans tracked. Tap the '+' button to log a Home loan, Car loan, or other EMIs.
+                  No active loans. Tap + to add one.
                 </ThemedText>
               </View>
             ) : (
@@ -535,7 +535,7 @@ export default function LoansScreen() {
               <View style={{ marginTop: 24 }}>
                 <View style={[styles.sectionHeader, { marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
                   <ThemedText style={[styles.sectionTitle, { color: currColors.textSecondary }]}>
-                    COMPLETED LOANS
+                    COMPLETED
                   </ThemedText>
                   <View
                     style={{
@@ -570,7 +570,7 @@ export default function LoansScreen() {
               <View style={styles.emptyCard}>
                 <Info size={44} color={currColors.textSecondary} style={{ marginBottom: 12, opacity: 0.8 }} />
                 <ThemedText style={{ color: currColors.textSecondary, textAlign: 'center', fontFamily: 'Outfit_400Regular', lineHeight: 22, paddingHorizontal: 16 }}>
-                  No subscriptions tracked yet. Tap the '+' button to add Netflix, Spotify, or other recurring subscriptions.
+                  No subscriptions yet. Tap + to add one.
                 </ThemedText>
               </View>
             ) : (
@@ -592,7 +592,7 @@ export default function LoansScreen() {
               <View style={{ marginTop: 24 }}>
                 <View style={[styles.sectionHeader, { marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
                   <ThemedText style={[styles.sectionTitle, { color: currColors.textSecondary }]}>
-                    CANCELLED / PAST
+                    PAST
                   </ThemedText>
                   <View
                     style={{
