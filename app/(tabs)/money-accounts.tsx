@@ -472,7 +472,16 @@ export default function MoneyAccountsScreen() {
                     </View>
 
                     {section.list.map((item) => {
-                      const currentVal = getAccountValue(item);
+                      const isInvestment = item.type === 'investment' && item.linkedBroker;
+                      const brokerAlloc = isInvestment
+                        ? brokerAllocations.find(
+                            (b) =>
+                              b.name.toLowerCase().trim() ===
+                              item.linkedBroker!.toLowerCase().trim()
+                          )
+                        : null;
+                      const currentVal =
+                        isInvestment && brokerAlloc ? brokerAlloc.value : item.balance;
                       const cleanNum = item.accountNumber
                         ? item.accountNumber.replace(/[^0-9]/g, '')
                         : '';
@@ -511,15 +520,31 @@ export default function MoneyAccountsScreen() {
                             </View>
                           </View>
 
-                          <ThemedText
-                            style={[
-                              styles.accountBalance,
-                              { color: currentVal < 0 ? '#FF3B30' : currColors.text },
-                            ]}
-                            numberOfLines={1}
-                          >
-                            {formatAmount(currentVal)}
-                          </ThemedText>
+                          <View style={{ alignItems: 'flex-end' }}>
+                            <ThemedText
+                              style={[
+                                styles.accountBalance,
+                                { color: currentVal < 0 ? '#FF3B30' : currColors.text },
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {formatAmount(currentVal)}
+                            </ThemedText>
+                            {isInvestment && brokerAlloc ? (
+                              <ThemedText
+                                style={{
+                                  fontSize: 11,
+                                  fontFamily: 'Outfit_600SemiBold',
+                                  color: brokerAlloc.pnl >= 0 ? '#34C759' : '#FF3B30',
+                                  marginTop: 1,
+                                }}
+                              >
+                                {isPrivacyMode
+                                  ? '••••'
+                                  : `${brokerAlloc.pnl >= 0 ? '+' : ''}${brokerAlloc.pnlPercentage.toFixed(1)}%`}
+                              </ThemedText>
+                            ) : null}
+                          </View>
                         </TouchableOpacity>
                       );
                     })}
