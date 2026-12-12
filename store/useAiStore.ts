@@ -10,7 +10,6 @@ export interface ChatAction {
     | 'create_account'
     | 'pay_emi'
     | 'pay_subscription'
-    | 'show_investments'
     | 'show_loans'
     | 'show_subscriptions';
   accountName: string;
@@ -37,35 +36,15 @@ export interface ChatMessage {
   action?: ChatAction;
 }
 
-export interface AiInsight {
-  id: string;
-  category: 'Buy' | 'Sell' | 'Hold' | 'Not Sure';
-  title: string;
-  badge: string;
-  value: string;
-  reason: string;
-  color: string;
-  icon: string;
-  symbol?: string;
-  logo?: string;
-}
-
 interface AiState {
   geminiApiKey: string;
   selectedModel: string;
   messages: ChatMessage[];
-  aiStockInsights: AiInsight[];
-  lastAiInsightsRunTimestamp: number;
-  isAiGeneratingBackground: boolean;
   setGeminiApiKey: (key: string) => void;
   setSelectedModel: (model: string) => void;
   addMessage: (role: 'user' | 'model', content: string, action?: ChatAction) => void;
   updateMessageAction: (messageId: string, actionUpdates: Partial<ChatAction>) => void;
   clearMessages: () => void;
-  setAiStockInsights: (insights: AiInsight[]) => void;
-  clearAiStockInsights: () => void;
-  setLastAiInsightsRunTimestamp: (timestamp: number) => void;
-  setIsAiGeneratingBackground: (isGenerating: boolean) => void;
 }
 
 export const useAiStore = create<AiState>()(
@@ -74,9 +53,6 @@ export const useAiStore = create<AiState>()(
       geminiApiKey: '',
       selectedModel: 'gemini-1.5-flash',
       messages: [],
-      aiStockInsights: [],
-      lastAiInsightsRunTimestamp: 0,
-      isAiGeneratingBackground: false,
       setGeminiApiKey: (key) => set({ geminiApiKey: key }),
       setSelectedModel: (model) => set({ selectedModel: model }),
       addMessage: (role, content, action) =>
@@ -101,12 +77,6 @@ export const useAiStore = create<AiState>()(
           ),
         })),
       clearMessages: () => set({ messages: [] }),
-      setAiStockInsights: (insights) => set({ aiStockInsights: insights }),
-      clearAiStockInsights: () => set({ aiStockInsights: [] }),
-      setLastAiInsightsRunTimestamp: (timestamp) =>
-        set({ lastAiInsightsRunTimestamp: timestamp }),
-      setIsAiGeneratingBackground: (isGenerating) =>
-        set({ isAiGeneratingBackground: isGenerating }),
     }),
     {
       name: 'ai-storage',

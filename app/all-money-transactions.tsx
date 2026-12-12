@@ -45,7 +45,6 @@ import { Category3DIcon } from '@/components/Category3DIcon';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useMoneyStore } from '@/store/useMoneyStore';
-import { usePortfolioStore } from '@/store/usePortfolioStore';
 import { getTicketCardPath } from '@/constants/folderTheme';
 
 type DateRangeKey =
@@ -154,9 +153,9 @@ export default function AllTransactionsScreen() {
     removeMoneyTransaction,
   } = useMoneyStore();
 
-  const isPrivacyMode = usePortfolioStore((state) => state.isPrivacyMode);
-  const togglePrivacyMode = usePortfolioStore((state) => state.togglePrivacyMode);
-  const showCurrencySymbol = usePortfolioStore((state) => state.showCurrencySymbol);
+  const isPrivacyMode = useMoneyStore((state) => state.isPrivacyMode);
+  const togglePrivacyMode = useMoneyStore((state) => state.togglePrivacyMode);
+  const showCurrencySymbol = useMoneyStore((state) => state.showCurrencySymbol);
 
   // Custom date bounds state (e.g. from Money Analytics specific period navigation)
   const [customRange, setCustomRange] = useState<{

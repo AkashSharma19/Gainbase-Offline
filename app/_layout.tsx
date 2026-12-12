@@ -15,7 +15,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { Platform, AppState } from 'react-native';
+import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import 'react-native-reanimated';
 import { enableFreeze } from 'react-native-screens';
@@ -25,9 +25,6 @@ enableFreeze(false);
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { registerBackgroundFetchAsync } from '../tasks/backgroundFetch';
-import { useMoneyStore } from '../store/useMoneyStore';
-import { usePortfolioStore } from '../store/usePortfolioStore';
-import { useAiStore } from '../store/useAiStore';
 import { OTAUpdateNotification } from '@/components/OTAUpdateNotification';
 
 export {
@@ -36,7 +33,7 @@ export {
 } from 'expo-router';
 
 export const unstable_settings = {
-  // Ensure that reloading on `/add-transaction` keeps a back button present.
+  // Ensure that reloading on `/add-money-transaction` keeps a back button present.
   anchor: '(tabs)',
 };
 
@@ -64,57 +61,6 @@ export default function RootLayout() {
       if (Platform.OS !== 'web') {
         registerBackgroundFetchAsync();
       }
-
-      // Check if local stores have hydrated before running sync & 12h AI Insights
-      const checkHydrationAndSync = async () => {
-        const moneyHydrated = useMoneyStore.persist.hasHydrated();
-        const portfolioHydrated = usePortfolioStore.persist.hasHydrated();
-        const aiHydrated = useAiStore.persist.hasHydrated();
-
-        if (moneyHydrated && portfolioHydrated && aiHydrated) {
-          try {
-            const { syncAllData } = await import('../utils/syncEngine');
-            syncAllData().catch((err) => console.error('Auto sync error:', err));
-          } catch (e) {
-            console.error('Failed to import syncEngine:', e);
-          }
-
-          // Trigger 12-hour background AI Insights evaluation
-          try {
-            const { runBackgroundAiInsightsIfNeeded } = await import(
-              '../services/AiBackgroundService'
-            );
-            runBackgroundAiInsightsIfNeeded().catch((err) =>
-              console.error('Background AI Insights error on start:', err),
-            );
-          } catch (e) {
-            console.error('Failed to import AiBackgroundService:', e);
-          }
-        } else {
-          setTimeout(checkHydrationAndSync, 100);
-        }
-      };
-
-      checkHydrationAndSync();
-
-      // Trigger 12-hour background AI Insights check when returning to app foreground
-      const appStateSub = AppState.addEventListener('change', (nextAppState) => {
-        if (nextAppState === 'active') {
-          import('../services/AiBackgroundService')
-            .then(({ runBackgroundAiInsightsIfNeeded }) => {
-              runBackgroundAiInsightsIfNeeded().catch((err) =>
-                console.error('Background AI Insights error on resume:', err),
-              );
-            })
-            .catch((err) =>
-              console.error('Failed to import AiBackgroundService on resume:', err),
-            );
-        }
-      });
-
-      return () => {
-        appStateSub.remove();
-      };
     }
   }, [loaded]);
 
@@ -157,48 +103,11 @@ function RootLayoutNav() {
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen
-            name="add-transaction"
-            options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom', headerShown: false }}
-          />
-          <Stack.Screen
-            name="monthly-analysis"
-            options={{ animation: 'slide_from_right', headerShown: false }}
-          />
-          <Stack.Screen
-            name="yearly-analysis"
-            options={{ animation: 'slide_from_right', headerShown: false }}
-          />
-          <Stack.Screen
-            name="stock-details/[symbol]"
-            options={{ animation: 'slide_from_right', headerShown: false }}
-          />
-          <Stack.Screen
-            name="analytics"
-            options={{ animation: 'slide_from_right', headerShown: false }}
-          />
-          <Stack.Screen
-            name="forecast-details"
-            options={{ animation: 'slide_from_right', headerShown: false }}
-          />
-          <Stack.Screen
             name="settings"
             options={{ animation: 'slide_from_right', headerShown: false }}
           />
           <Stack.Screen
             name="ai-settings"
-            options={{ animation: 'slide_from_right', headerShown: false }}
-          />
-
-          <Stack.Screen
-            name="index-comparison"
-            options={{ animation: 'slide_from_right', headerShown: false }}
-          />
-          <Stack.Screen
-            name="sectors"
-            options={{ animation: 'slide_from_right', headerShown: false }}
-          />
-          <Stack.Screen
-            name="sector-details/[sector]"
             options={{ animation: 'slide_from_right', headerShown: false }}
           />
           <Stack.Screen
@@ -259,10 +168,6 @@ function RootLayoutNav() {
           />
           <Stack.Screen
             name="ai-chat"
-            options={{ animation: 'slide_from_right', headerShown: false }}
-          />
-          <Stack.Screen
-            name="cloud-backup"
             options={{ animation: 'slide_from_right', headerShown: false }}
           />
         </Stack>

@@ -51,8 +51,6 @@ import { Category3DIcon } from '@/components/Category3DIcon';
 import { findBest3DIconForText } from '@/constants/Category3DIcons';
 import { useAiStore, ChatMessage, ChatAction } from '@/store/useAiStore';
 import { useMoneyStore } from '@/store/useMoneyStore';
-import { usePortfolioStore } from '@/store/usePortfolioStore';
-import { useAppModeStore } from '@/store/useAppModeStore';
 import { Account, AccountType, MoneyTransaction, EMIPayment, SubscriptionPayment } from '@/types/money';
 
 const MODEL_PRESETS = [
@@ -77,11 +75,6 @@ const STARTER_SUGGESTIONS: StarterSuggestion[] = [
     id: 'expense',
     title: 'Log Daily Expense',
     prompt: 'I spent ₹350 on coffee and snacks with friends from my wallet. Record this expense and tell me if it was needed.',
-  },
-  {
-    id: 'investments',
-    title: 'Portfolio Snapshot',
-    prompt: 'Show my stock investments portfolio performance, holdings, and return summary.',
   },
   {
     id: 'loan',
@@ -111,10 +104,6 @@ interface QuickChip {
 }
 
 const QUICK_CHIPS: QuickChip[] = [
-  {
-    label: 'My Portfolio',
-    prompt: 'Show my stock investments portfolio snapshot and returns',
-  },
   {
     label: 'Active Loans',
     prompt: 'Show my active loans and debt summary',
@@ -186,11 +175,6 @@ export default function GeminiChatScreen() {
   const moneyTransactions = useMoneyStore((state) => state.moneyTransactions);
   const moneySubscriptions = useMoneyStore((state) => state.subscriptions);
   const addSubscriptionPayment = useMoneyStore((state) => state.addSubscriptionPayment);
-
-  const getHoldingsData = usePortfolioStore((state) => state.getHoldingsData);
-  const watchlist = usePortfolioStore((state) => state.watchlist);
-  const calculateSummary = usePortfolioStore((state) => state.calculateSummary);
-  const setActiveMode = useAppModeStore((state) => state.setActiveMode);
 
   // Local state
   const [inputText, setInputText] = useState('');
@@ -277,22 +261,6 @@ export default function GeminiChatScreen() {
       .join('\n');
 
     // Stock holdings summary
-    const holdings = getHoldingsData();
-    const holdingsText = holdings
-      .map((h: any) => `- ${h.symbol}: qty = ${h.quantity}, avgPrice = ${h.avgPrice.toLocaleString('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 })}`)
-      .join('\n');
-
-    // Portfolio overall performance figures
-    const summary = calculateSummary();
-    const portfolioSummaryText = `- Total Cost: ${summary.totalCost.toLocaleString('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 })}
-- Current Value: ${summary.totalValue.toLocaleString('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 })}
-- Unrealized Gain/Loss: ${summary.unrealizedReturn.toLocaleString('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 })} (${summary.profitPercentage.toFixed(2)}%)
-- Day Gain/Loss: ${summary.dayChange.toLocaleString('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 })} (${summary.dayChangePercentage.toFixed(2)}%)
-- XIRR: ${typeof summary.xirr === 'number' && !isNaN(summary.xirr) ? summary.xirr.toFixed(2) + '%' : 'N/A'}`;
-
-    // Watchlist symbols
-    const watchlistText = watchlist.length > 0 ? watchlist.join(', ') : 'None';
-
     return `You are Gainbase AI, the user's institutional-grade private financial advisor. You have access to their real-time ledger:
 
 [ACTIVE MONETARY ACCOUNTS]
@@ -310,15 +278,6 @@ ${subscriptionsText || 'No active SaaS subscriptions'}
 [RECENT TRANSACTIONS LOG]
 ${recentTxText || 'No transaction history'}
 
-[STOCK PORTFOLIO HOLDINGS]
-${holdingsText || 'No holdings tracked'}
-
-[STOCK PORTFOLIO SUMMARY]
-${portfolioSummaryText}
-
-[WATCHLISTED STOCKS]
-${watchlistText}
-
 CRITICAL INSTRUCTIONS FOR RESPONSES AND ACTIONS:
 
 1. SPENDING & TRANSACTION GUIDANCE ("WAS IT NEEDED OR NOT?"):
@@ -329,14 +288,14 @@ Whenever the user mentions an expense, spending, lending money, giving money, pa
 - For EMI payments (e.g. "Paid 15000 home loan EMI"): emphasize the importance of paying EMIs on time to maintain credit score and reduce loan interest burden.
 
 2. STRUCTURED LEDGER ACTIONS:
-If the user's message indicates an intent to record a transaction, lend/borrow money, pay an EMI, pay a subscription, create a contact/account, or VIEW interactive snapshots of investments, loans, or subscriptions:
+If the user's message indicates an intent to record a transaction, lend/borrow money, pay an EMI, pay a subscription, create a contact/account, or VIEW interactive snapshots of loans or subscriptions:
 You MUST return your response as a valid JSON object in this exact format:
 {
   "reply": "Your conversational response with candid guidance on whether this transaction was needed, its financial implications, and confirmation details.",
   "hasAction": true,
   "action": {
-    "type": "create_account_and_add_transaction" | "add_transaction" | "pay_emi" | "pay_subscription" | "show_investments" | "show_loans" | "show_subscriptions",
-    "accountName": "Name of the person/account (e.g. 'Rajat', 'Cash Wallet', 'SBI Savings', 'HDFC Bank', 'Portfolio')",
+    "type": "create_account_and_add_transaction" | "add_transaction" | "pay_emi" | "pay_subscription" | "show_loans" | "show_subscriptions",
+    "accountName": "Name of the person/account (e.g. 'Rajat', 'Cash Wallet', 'SBI Savings', 'HDFC Bank')",
     "accountType": "receivable" | "payable" | "wallet" | "savings" | "credit_card" | "investment",
     "amount": 500,
     "transactionType": "income" | "expense" | "transfer",
@@ -356,8 +315,6 @@ Special rules:
   Set type="pay_emi", category="EMI Payments", transactionType="expense", loanName="Exact matching loan name from [ACTIVE LOANS & EMIS]", necessityVerdict="Essential / Need".
 - For Subscriptions ("Paid Netflix", "Spotify subscription paid"):
   Set type="pay_subscription", category="Subscriptions - OTT", transactionType="expense", subscriptionName="Exact matching subscription name from [ACTIVE RECURRING SUBSCRIPTIONS]", necessityVerdict="Discretionary / Want".
-- For Investment / Portfolio inquiries ("Show my portfolio", "Portfolio snapshot", "How are my investments?"):
-  Set type="show_investments", category="Investments", necessityVerdict="Investment", necessityReason="Live portfolio valuation & returns summary.".
 - For Loans / Debt list inquiries ("Show my loans", "What loans do I have?", "Active loans"):
   Set type="show_loans", category="EMI Payments", necessityVerdict="Essential / Need", necessityReason="Summary of active loan obligations and monthly EMI commitment.".
 - For Subscriptions inquiries ("Show my subscriptions", "Active subscriptions", "OTT services"):
@@ -369,7 +326,7 @@ Return JSON:
   "reply": "Your markdown formatted advice...",
   "hasAction": false
 }`;
-  }, [moneyAccounts, moneyLoans, moneyBudgets, moneyTransactions, moneySubscriptions, getHoldingsData, watchlist, calculateSummary]);
+  }, [moneyAccounts, moneyLoans, moneyBudgets, moneyTransactions, moneySubscriptions]);
 
   // Approve Proposed Action
   const handleApproveAction = (messageId: string, action: ChatAction) => {
@@ -668,24 +625,6 @@ Return JSON:
         if (!actionPayload) {
           const lowerPrompt = textToSend.toLowerCase();
           if (
-            lowerPrompt.includes('portfolio') ||
-            lowerPrompt.includes('investment') ||
-            lowerPrompt.includes('stock') ||
-            lowerPrompt.includes('holdings')
-          ) {
-            actionPayload = {
-              id: `action-${Date.now()}`,
-              type: 'show_investments',
-              accountName: 'Stock Portfolio',
-              accountType: 'investment',
-              amount: 0,
-              transactionType: 'transfer',
-              category: 'Investments',
-              status: 'confirmed',
-              necessityVerdict: 'Investment',
-              necessityReason: 'Current valuation & allocation snapshot of tracked equities.',
-            };
-          } else if (
             lowerPrompt.includes('show loan') ||
             lowerPrompt.includes('my loan') ||
             lowerPrompt.includes('active loan') ||
@@ -801,96 +740,7 @@ Return JSON:
 
   // Render Interactive Action Card with Unified Native Gainbase Architecture
   const renderActionCard = (messageId: string, action: ChatAction) => {
-    // 1. Show Investments Card
-    if (action.type === 'show_investments') {
-      const summary = calculateSummary();
-      const holdings = getHoldingsData();
-      const isPositive = summary.profitPercentage >= 0;
-      const isDayPositive = summary.dayChange >= 0;
-
-      return (
-        <View style={[styles.actionCard, { backgroundColor: currColors.card, borderColor: currColors.border }]}>
-          <View style={styles.actionCardHeaderRow}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Category3DIcon name="Investments" icon="investments" size={26} />
-              <ThemedText style={{ fontSize: 15, fontFamily: 'Outfit_600SemiBold', color: currColors.text }}>
-                Total Portfolio Value
-              </ThemedText>
-            </View>
-            <View style={[styles.pnlPill, { backgroundColor: isPositive ? 'rgba(52, 199, 89, 0.12)' : 'rgba(255, 59, 48, 0.12)' }]}>
-              {isPositive ? <TrendingUp size={12} color="#34C759" /> : <TrendingDown size={12} color="#FF3B30" />}
-              <ThemedText style={{ fontSize: 11, fontFamily: 'Outfit_700Bold', color: isPositive ? '#34C759' : '#FF3B30', marginLeft: 3 }}>
-                {isPositive ? '+' : ''}{summary.profitPercentage.toFixed(2)}%
-              </ThemedText>
-            </View>
-          </View>
-
-          <ThemedText style={{ fontSize: 26, fontFamily: 'Outfit_700Bold', color: currColors.text, marginTop: 10, marginBottom: 10 }}>
-            ₹{summary.totalValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-          </ThemedText>
-
-          <View style={[styles.actionMetricGrid, { borderColor: currColors.border, backgroundColor: currColors.cardSecondary }]}>
-            <View style={styles.actionMetricCol}>
-              <ThemedText style={{ fontSize: 9, fontFamily: 'Outfit_700Bold', color: currColors.textSecondary, letterSpacing: 0.5 }}>INVESTED</ThemedText>
-              <ThemedText style={{ fontSize: 13, fontFamily: 'Outfit_600SemiBold', color: currColors.text, marginTop: 2 }}>
-                ₹{summary.totalCost.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-              </ThemedText>
-            </View>
-            <View style={styles.actionMetricCol}>
-              <ThemedText style={{ fontSize: 9, fontFamily: 'Outfit_700Bold', color: currColors.textSecondary, letterSpacing: 0.5 }}>TOTAL RETURNS</ThemedText>
-              <ThemedText style={{ fontSize: 13, fontFamily: 'Outfit_600SemiBold', color: isPositive ? '#34C759' : '#FF3B30', marginTop: 2 }}>
-                {isPositive ? '+' : ''}₹{Math.abs(summary.unrealizedReturn).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-              </ThemedText>
-            </View>
-            <View style={styles.actionMetricCol}>
-              <ThemedText style={{ fontSize: 9, fontFamily: 'Outfit_700Bold', color: currColors.textSecondary, letterSpacing: 0.5 }}>DAY P&L</ThemedText>
-              <ThemedText style={{ fontSize: 13, fontFamily: 'Outfit_600SemiBold', color: isDayPositive ? '#34C759' : '#FF3B30', marginTop: 2 }}>
-                {isDayPositive ? '+' : ''}₹{summary.dayChange.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-              </ThemedText>
-            </View>
-            <View style={styles.actionMetricCol}>
-              <ThemedText style={{ fontSize: 9, fontFamily: 'Outfit_700Bold', color: currColors.textSecondary, letterSpacing: 0.5 }}>XIRR</ThemedText>
-              <ThemedText style={{ fontSize: 13, fontFamily: 'Outfit_600SemiBold', color: currColors.text, marginTop: 2 }}>
-                {typeof summary.xirr === 'number' && !isNaN(summary.xirr)
-                  ? `${summary.xirr.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}%`
-                  : 'N/A'}
-              </ThemedText>
-            </View>
-          </View>
-
-          {holdings.length > 0 && (
-            <View style={{ marginTop: 8 }}>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-                {holdings.slice(0, 5).map((h: any, i: number) => (
-                  <View key={i} style={[styles.holdingPill, { backgroundColor: currColors.cardSecondary, borderColor: currColors.border }]}>
-                    <ThemedText style={{ fontSize: 11, fontFamily: 'Outfit_600SemiBold', color: currColors.text }}>
-                      {h.symbol} <ThemedText style={{ color: currColors.textSecondary }}>({h.quantity})</ThemedText>
-                    </ThemedText>
-                  </View>
-                ))}
-              </ScrollView>
-            </View>
-          )}
-
-          <TouchableOpacity
-            style={[styles.actionCtaBtn, { backgroundColor: isDark ? '#FFFFFF' : '#000000' }]}
-            onPress={() => {
-              handleHaptic();
-              setActiveMode('investments');
-              router.push('/(tabs)');
-            }}
-            activeOpacity={0.82}
-          >
-            <ThemedText style={{ fontSize: 13, fontFamily: 'Outfit_600SemiBold', color: isDark ? '#000000' : '#FFFFFF' }}>
-              Open Portfolio Dashboard
-            </ThemedText>
-            <ArrowUpRight size={15} color={isDark ? '#000000' : '#FFFFFF'} strokeWidth={2.4} />
-          </TouchableOpacity>
-        </View>
-      );
-    }
-
-    // 2. Show Loans Card
+    // 1. Show Loans Card
     if (action.type === 'show_loans') {
       const activeLoans = moneyLoans.filter((l) => l.isActive);
       const totalOutstanding = activeLoans.reduce((sum, l) => sum + (l.outstandingAmount || 0), 0);
@@ -949,7 +799,6 @@ Return JSON:
             style={[styles.actionCtaBtn, { backgroundColor: isDark ? '#FFFFFF' : '#000000' }]}
             onPress={() => {
               handleHaptic();
-              setActiveMode('money');
               router.push('/(tabs)/money-loans');
             }}
             activeOpacity={0.82}
@@ -1028,7 +877,6 @@ Return JSON:
             style={[styles.actionCtaBtn, { backgroundColor: isDark ? '#FFFFFF' : '#000000' }]}
             onPress={() => {
               handleHaptic();
-              setActiveMode('money');
               router.push('/(tabs)/money-loans');
             }}
             activeOpacity={0.82}

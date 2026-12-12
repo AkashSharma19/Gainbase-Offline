@@ -30,7 +30,6 @@ import { BackButton } from '@/components/BackButton';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useMoneyStore } from '@/store/useMoneyStore';
-import { usePortfolioStore } from '@/store/usePortfolioStore';
 import { EMIPayment } from '@/types/money';
 import { Category3DIcon } from '@/components/Category3DIcon';
 import { LOAN_3D_ICON_MAP } from '@/constants/Category3DIcons';
@@ -50,8 +49,8 @@ export default function PrepayLoanScreen() {
   const addEMIPayment = useMoneyStore((state) => state.addEMIPayment);
   const addMoneyTransaction = useMoneyStore((state) => state.addMoneyTransaction);
 
-  const isPrivacyMode = usePortfolioStore((state) => state.isPrivacyMode);
-  const showCurrencySymbol = usePortfolioStore((state) => state.showCurrencySymbol);
+  const isPrivacyMode = useMoneyStore((state) => state.isPrivacyMode);
+  const showCurrencySymbol = useMoneyStore((state) => state.showCurrencySymbol);
 
   const loan = loans.find((l) => l.id === id);
 

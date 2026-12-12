@@ -15,19 +15,19 @@ import { Moon, Smartphone, Sun } from 'lucide-react-native';
 
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
-import { usePortfolioStore } from '@/store/usePortfolioStore';
+import { useMoneyStore } from '@/store/useMoneyStore';
 import { BackButton } from '@/components/BackButton';
 import { ThemedText } from '@/components/ThemedText';
 import { VersionCheckFooter } from '@/components/VersionCheckFooter';
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
-  const theme = usePortfolioStore((state) => state.theme);
-  const setTheme = usePortfolioStore((state) => state.setTheme);
-  const showCurrencySymbol = usePortfolioStore(
+  const theme = useMoneyStore((state) => state.theme);
+  const setTheme = useMoneyStore((state) => state.setTheme);
+  const showCurrencySymbol = useMoneyStore(
     (state) => state.showCurrencySymbol,
   );
-  const toggleCurrencySymbol = usePortfolioStore(
+  const toggleCurrencySymbol = useMoneyStore(
     (state) => state.toggleCurrencySymbol,
   );
 

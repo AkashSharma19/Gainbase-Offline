@@ -34,7 +34,6 @@ import { ThemedText } from '@/components/ThemedText';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useMoneyStore } from '@/store/useMoneyStore';
-import { usePortfolioStore } from '@/store/usePortfolioStore';
 import { Account, AccountType } from '@/types/money';
 import { BankLogo } from '@/components/BankLogo';
 import { Category3DIcon } from '@/components/Category3DIcon';
@@ -59,17 +58,8 @@ export default function MoneyAccountsScreen() {
 
   const [selectedType] = useState<AccountType | null>(null);
 
-  const { accounts, accountTypesOrder, moneyTransactions } = useMoneyStore();
-  const isPrivacyMode = usePortfolioStore((state) => state.isPrivacyMode);
-  const showCurrencySymbol = usePortfolioStore((state) => state.showCurrencySymbol);
-  const transactions = usePortfolioStore((state) => state.transactions);
-  const tickers = usePortfolioStore((state) => state.tickers);
-  const getAllocationData = usePortfolioStore((state) => state.getAllocationData);
-
-  const brokerAllocations = useMemo(
-    () => getAllocationData('Broker'),
-    [transactions, tickers, getAllocationData]
-  );
+  const { accounts, accountTypesOrder, moneyTransactions, isPrivacyMode, showCurrencySymbol } =
+    useMoneyStore();
 
   const effectiveTypesOrder = useMemo(() => {
     const allKeys: AccountType[] = [
@@ -92,15 +82,7 @@ export default function MoneyAccountsScreen() {
     [accounts]
   );
 
-  const getAccountValue = (acc: Account) => {
-    const isInvestment = acc.type === 'investment' && acc.linkedBroker;
-    const brokerAlloc = isInvestment
-      ? brokerAllocations.find(
-          (b) => b.name.toLowerCase().trim() === acc.linkedBroker!.toLowerCase().trim()
-        )
-      : null;
-    return isInvestment && brokerAlloc ? brokerAlloc.value : acc.balance;
-  };
+  const getAccountValue = (acc: Account) => acc.balance;
 
   const groupedSections = useMemo(() => {
     return effectiveTypesOrder
@@ -122,7 +104,7 @@ export default function MoneyAccountsScreen() {
       total: number;
       list: Account[];
     }>;
-  }, [effectiveTypesOrder, activeAccounts, brokerAllocations]);
+  }, [effectiveTypesOrder, activeAccounts]);
 
   const visibleSections = useMemo(() => {
     if (selectedType) {
@@ -153,7 +135,7 @@ export default function MoneyAccountsScreen() {
       totalLiabilities,
       netWorth: totalAssets - totalLiabilities,
     };
-  }, [activeAccounts, brokerAllocations]);
+  }, [activeAccounts]);
 
   // Compute 6-month Net Worth trend by walking backward from current netWorth
   const netWorthChartData = useMemo(() => {
@@ -472,16 +454,7 @@ export default function MoneyAccountsScreen() {
                     </View>
 
                     {section.list.map((item) => {
-                      const isInvestment = item.type === 'investment' && item.linkedBroker;
-                      const brokerAlloc = isInvestment
-                        ? brokerAllocations.find(
-                            (b) =>
-                              b.name.toLowerCase().trim() ===
-                              item.linkedBroker!.toLowerCase().trim()
-                          )
-                        : null;
-                      const currentVal =
-                        isInvestment && brokerAlloc ? brokerAlloc.value : item.balance;
+                      const currentVal = item.balance;
                       const cleanNum = item.accountNumber
                         ? item.accountNumber.replace(/[^0-9]/g, '')
                         : '';
@@ -530,20 +503,6 @@ export default function MoneyAccountsScreen() {
                             >
                               {formatAmount(currentVal)}
                             </ThemedText>
-                            {isInvestment && brokerAlloc ? (
-                              <ThemedText
-                                style={{
-                                  fontSize: 11,
-                                  fontFamily: 'Outfit_600SemiBold',
-                                  color: brokerAlloc.pnl >= 0 ? '#34C759' : '#FF3B30',
-                                  marginTop: 1,
-                                }}
-                              >
-                                {isPrivacyMode
-                                  ? '••••'
-                                  : `${brokerAlloc.pnl >= 0 ? '+' : ''}${brokerAlloc.pnlPercentage.toFixed(1)}%`}
-                              </ThemedText>
-                            ) : null}
                           </View>
                         </TouchableOpacity>
                       );

@@ -24,7 +24,6 @@ import { BackButton } from '@/components/BackButton';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useMoneyStore } from '@/store/useMoneyStore';
-import { usePortfolioStore } from '@/store/usePortfolioStore';
 import { Category3DIcon } from '@/components/Category3DIcon';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
@@ -45,8 +44,8 @@ export default function BudgetDetailsScreen() {
     removeMoneyTransaction,
   } = useMoneyStore();
 
-  const isPrivacyMode = usePortfolioStore((state) => state.isPrivacyMode);
-  const showCurrencySymbol = usePortfolioStore((state) => state.showCurrencySymbol);
+  const isPrivacyMode = useMoneyStore((state) => state.isPrivacyMode);
+  const showCurrencySymbol = useMoneyStore((state) => state.showCurrencySymbol);
 
   const selectedYear = useMemo(() => year ? parseInt(year) : new Date().getFullYear(), [year]);
   const selectedMonth = useMemo(() => month ? parseInt(month) : new Date().getMonth(), [month]);

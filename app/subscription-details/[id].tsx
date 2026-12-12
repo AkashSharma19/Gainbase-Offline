@@ -33,7 +33,6 @@ import { BackButton } from '@/components/BackButton';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useMoneyStore } from '@/store/useMoneyStore';
-import { usePortfolioStore } from '@/store/usePortfolioStore';
 import { Subscription, SubscriptionPayment } from '@/types/money';
 import { Category3DIcon } from '@/components/Category3DIcon';
 import { AccountPickerModal } from '@/components/AccountPickerModal';
@@ -72,8 +71,8 @@ export function SubscriptionDetailsContent({ subscriptionId, onBack }: Subscript
     removeSubscriptionPayment,
   } = useMoneyStore();
 
-  const isPrivacyMode = usePortfolioStore((state) => state.isPrivacyMode);
-  const showCurrencySymbol = usePortfolioStore((state) => state.showCurrencySymbol);
+  const isPrivacyMode = useMoneyStore((state) => state.isPrivacyMode);
+  const showCurrencySymbol = useMoneyStore((state) => state.showCurrencySymbol);
 
   const subscription = useMemo(() => {
     return subscriptions.find((s) => s.id === id);

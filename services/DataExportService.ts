@@ -1,12 +1,20 @@
-import { usePortfolioStore } from '../store/usePortfolioStore';
+import * as FileSystem from 'expo-file-system';
+import { useMoneyStore } from '../store/useMoneyStore';
 
 export const DataExportService = {
   exportData: async () => {
     try {
       // 1. Get data from store
-      const state = usePortfolioStore.getState();
+      const state = useMoneyStore.getState();
       const dataToExport = {
-        transactions: state.transactions,
+        accounts: state.accounts,
+        moneyTransactions: state.moneyTransactions,
+        loans: state.loans,
+        emiPayments: state.emiPayments,
+        budgets: state.budgets,
+        subscriptions: state.subscriptions,
+        subscriptionPayments: state.subscriptionPayments,
+        categories: state.categories,
         exportedAt: new Date().toISOString(),
         version: '1.0.0',
       };

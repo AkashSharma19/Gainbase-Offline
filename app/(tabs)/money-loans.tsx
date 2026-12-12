@@ -24,7 +24,6 @@ import { ThemedText } from '@/components/ThemedText';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useMoneyStore } from '@/store/useMoneyStore';
-import { usePortfolioStore } from '@/store/usePortfolioStore';
 import { Loan, Subscription } from '@/types/money';
 import { Category3DIcon } from '@/components/Category3DIcon';
 import { LOAN_3D_ICON_MAP } from '@/constants/Category3DIcons';
@@ -115,8 +114,8 @@ export default function LoansScreen() {
   const [cardWidth, setCardWidth] = useState<number>(Dimensions.get('window').width - 32);
 
   const { loans, getMonthlyEMIBurden, subscriptions, getMonthlySubscriptionBurden, accounts, emiPayments = [] } = useMoneyStore();
-  const isPrivacyMode = usePortfolioStore((state) => state.isPrivacyMode);
-  const showCurrencySymbol = usePortfolioStore((state) => state.showCurrencySymbol);
+  const isPrivacyMode = useMoneyStore((state) => state.isPrivacyMode);
+  const showCurrencySymbol = useMoneyStore((state) => state.showCurrencySymbol);
 
   const monthlyEMI = getMonthlyEMIBurden();
   const monthlySubBurden = getMonthlySubscriptionBurden();

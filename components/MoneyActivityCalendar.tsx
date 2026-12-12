@@ -1,6 +1,6 @@
 import Colors from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
-import { usePortfolioStore } from '@/store/usePortfolioStore';
+import { useMoneyStore } from '@/store/useMoneyStore';
 import { MoneyTransaction } from '@/types/money';
 import { format, parseISO } from 'date-fns';
 import React, { useMemo } from 'react';
@@ -13,7 +13,7 @@ interface MoneyActivityCalendarProps {
 }
 
 export const MoneyActivityCalendar = ({ transactions }: MoneyActivityCalendarProps) => {
-  const isPrivacyMode = usePortfolioStore((state) => state.isPrivacyMode);
+  const isPrivacyMode = useMoneyStore((state) => state.isPrivacyMode);
   const theme = useColorScheme() ?? 'dark';
   const currColors = Colors[theme];
   const isDark = theme === 'dark';

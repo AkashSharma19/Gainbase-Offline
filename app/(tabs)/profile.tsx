@@ -1,6 +1,5 @@
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
-import { usePortfolioStore } from '@/store/usePortfolioStore';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as ImagePicker from 'expo-image-picker';
@@ -154,25 +153,16 @@ function ProfileDrawerSheet({
 
 export default function ProfileScreen() {
   const router = useRouter();
-  const transactions = usePortfolioStore((state) => state.transactions);
-  const tickers = usePortfolioStore((state) => state.tickers);
-  const importTransactions = usePortfolioStore(
-    (state) => state.importTransactions,
-  );
-  const isPrivacyMode = usePortfolioStore((state) => state.isPrivacyMode);
-  const togglePrivacyMode = usePortfolioStore((state) => state.togglePrivacyMode);
-  const calculateSummary = usePortfolioStore((state) => state.calculateSummary);
-  const userName = usePortfolioStore((state) => state.userName);
-  const userEmail = usePortfolioStore((state) => state.userEmail);
-  const userMobile = usePortfolioStore((state) => state.userMobile);
-  const userImage = usePortfolioStore((state) => state.userImage);
-  const updateProfile = usePortfolioStore((state) => state.updateProfile);
-  const theme = usePortfolioStore((state) => state.theme);
-  const setTheme = usePortfolioStore((state) => state.setTheme);
-  const showCurrencySymbol = usePortfolioStore(
+  const isPrivacyMode = useMoneyStore((state) => state.isPrivacyMode);
+  const togglePrivacyMode = useMoneyStore((state) => state.togglePrivacyMode);
+  const userName = useMoneyStore((state) => state.userName);
+  const userEmail = useMoneyStore((state) => state.userEmail);
+  const userMobile = useMoneyStore((state) => state.userMobile);
+  const userImage = useMoneyStore((state) => state.userImage);
+  const updateProfile = useMoneyStore((state) => state.updateProfile);
+  const showCurrencySymbol = useMoneyStore(
     (state) => state.showCurrencySymbol,
   );
-  const clearAllData = usePortfolioStore((state) => state.clearAllData);
 
   const colorScheme = useColorScheme() ?? 'dark';
   const isDark = colorScheme === 'dark';
@@ -180,7 +170,7 @@ export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
 
   const [isEditModalVisible, setIsEditModalVisible] = useState(false);
-  const [dataSheetType, setDataSheetType] = useState<'investments' | 'money_manager' | null>(null);
+  const [isMoneyDataSheetOpen, setIsMoneyDataSheetOpen] = useState(false);
 
   // Modal Edit State
   const [editName, setEditName] = useState(userName);
@@ -1342,22 +1332,9 @@ export default function ProfileScreen() {
 
 
 
-  const summary = useMemo(
-    () => calculateSummary(),
-    [transactions, tickers, calculateSummary],
-  );
-
   const netWorth = useMemo(() => {
-    const rawNetWorth = getNetWorth();
-    if (moneyAccounts.length === 0) {
-      return summary.totalValue;
-    }
-    const hasLinkedBroker = moneyAccounts.some((a) => a.type === 'investment' && a.linkedBroker);
-    if (!hasLinkedBroker && summary.totalValue > 0) {
-      return rawNetWorth + summary.totalValue;
-    }
-    return rawNetWorth;
-  }, [getNetWorth, moneyAccounts, summary.totalValue]);
+    return getNetWorth();
+  }, [getNetWorth, moneyAccounts, moneyTransactions, moneyLoans]);
 
   const renderGroupRow = ({
     icon,
@@ -1495,7 +1472,7 @@ export default function ProfileScreen() {
     });
 
     if (!result.canceled) {
-      updateProfile({ image: result.assets[0].uri });
+      updateProfile({ userImage: result.assets[0].uri });
     }
   };
 
@@ -1505,9 +1482,9 @@ export default function ProfileScreen() {
       return;
     }
     updateProfile({
-      name: editName.trim(),
-      email: editEmail.trim(),
-      mobile: editMobile.trim(),
+      userName: editName.trim(),
+      userEmail: editEmail.trim(),
+      userMobile: editMobile.trim(),
     });
     setIsEditModalVisible(false);
   };
@@ -1515,18 +1492,17 @@ export default function ProfileScreen() {
   const handleDeleteData = () => {
     Alert.alert(
       'Delete All Data',
-      'Are you sure you want to delete all local data on this device? (Your cloud backup will remain safe and can be restored anytime by resyncing).',
+      'Are you sure you want to delete all local data on this device? This action cannot be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Delete',
           style: 'destructive',
           onPress: () => {
-            clearAllData();
             clearAllMoneyData();
             Alert.alert(
               'Data Cleared',
-              'All local data has been cleared from this device. You can restore your data from the cloud at any time by triggering Cloud Sync.',
+              'All local data has been cleared from this device.',
             );
           },
         },
@@ -1534,297 +1510,6 @@ export default function ProfileScreen() {
     );
   };
 
-
-  const handleExport = async () => {
-    if (transactions.length === 0) {
-      Alert.alert('No Data', 'There are no transactions to export.');
-      return;
-    }
-
-    try {
-      const tickerMap = new Map(
-        tickers.map((t) => [t.Tickers.toUpperCase(), t]),
-      );
-      const exportData = transactions.map((t) => {
-        const ticker = tickerMap.get(t.symbol.toUpperCase());
-        return {
-          Symbol: t.symbol,
-          'Company Name': ticker?.['Company Name'] || '-',
-          'Asset Type': ticker?.['Asset Type'] || '-',
-          Sector: ticker?.['Sector'] || '-',
-          Quantity: t.quantity,
-          Price: t.price,
-          Date: t.date,
-          Type: t.type,
-          Broker: t.broker || '-',
-          Currency: t.currency,
-        };
-      });
-
-      const worksheet = XLSX.utils.json_to_sheet(exportData);
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, 'Transactions');
-
-      // Add Holdings Summary sheet if available
-      try {
-        const holdings = usePortfolioStore.getState().getHoldingsData();
-        if (holdings && holdings.length > 0) {
-          const holdingsData = holdings.map((h) => ({
-            Symbol: h.symbol,
-            'Company Name': h.companyName || '-',
-            'Asset Type': h.assetType || '-',
-            Sector: h.sector || '-',
-            Broker: h.broker || '-',
-            Quantity: h.quantity,
-            'Avg Buy Price': h.avgPrice,
-            'Current Price': h.currentPrice,
-            'Invested Value': h.investedValue,
-            'Current Value': h.currentValue,
-            'Total P&L': h.pnl,
-            'Total Return (%)': Number(h.pnlPercentage.toFixed(2)),
-            'Day Change': h.dayChange,
-            'Day Change (%)': Number(h.dayChangePercentage.toFixed(2)),
-          }));
-          const holdingsWorksheet = XLSX.utils.json_to_sheet(holdingsData);
-          XLSX.utils.book_append_sheet(workbook, holdingsWorksheet, 'Holdings Summary');
-        }
-      } catch (e) {
-        console.log('Holdings export skipped:', e);
-      }
-
-      const wbout = XLSX.write(workbook, { type: 'base64', bookType: 'xlsx' });
-      const filename = `Portfolio_Transactions_${new Date().toISOString().split('T')[0]}.xlsx`;
-      const fileUri = `${FileSystem.cacheDirectory}${filename}`;
-
-      await FileSystem.writeAsStringAsync(fileUri, wbout, {
-        encoding: FileSystem.EncodingType.Base64,
-      });
-
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(fileUri, {
-          mimeType:
-            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-          dialogTitle: 'Export Transactions',
-          UTI: 'com.microsoft.excel.xlsx',
-        });
-      } else {
-        Alert.alert(
-          'Sharing not available',
-          'Sharing is not available on this device.',
-        );
-      }
-    } catch (error) {
-      console.error('Export Error:', error);
-      Alert.alert(
-        'Export Failed',
-        'An error occurred while exporting transactions.',
-      );
-    }
-  };
-
-  const handleBackup = async () => {
-    if (transactions.length === 0) {
-      Alert.alert('No Data', 'There are no transactions to backup.');
-      return;
-    }
-
-    try {
-      // Map to the simple Sample format
-      const backupData = transactions.map((t) => ({
-        Symbol: t.symbol,
-        Quantity: t.quantity,
-        Price: t.price,
-        Date: t.date,
-        Type: t.type,
-        Broker: t.broker || '',
-        Currency: t.currency,
-      }));
-
-      const worksheet = XLSX.utils.json_to_sheet(backupData);
-      const csvOutput = XLSX.utils.sheet_to_csv(worksheet);
-
-      const filename = `Gainbase_Backup_${new Date().toISOString().split('T')[0]}.csv`;
-      const fileUri = `${FileSystem.cacheDirectory}${filename}`;
-
-      await FileSystem.writeAsStringAsync(fileUri, csvOutput, {
-        encoding: FileSystem.EncodingType.UTF8,
-      });
-
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(fileUri, {
-          mimeType: 'text/csv',
-          dialogTitle: 'Backup Transactions',
-          UTI: 'public.comma-separated-values-text',
-        });
-      } else {
-        Alert.alert(
-          'Sharing not available',
-          'Sharing is not available on this device.',
-        );
-      }
-    } catch (error) {
-      console.error('Backup Error:', error);
-      Alert.alert(
-        'Backup Failed',
-        'An error occurred while creating the backup.',
-      );
-    }
-  };
-
-  const handleDownloadSample = async () => {
-    try {
-      const sampleData = [
-        {
-          Symbol: 'RELIANCE',
-          Quantity: 10,
-          Price: 2400.5,
-          Date: '2023-01-15',
-          Type: 'BUY',
-          Broker: 'Zerodha',
-          Currency: 'INR',
-        },
-        {
-          Symbol: 'TCS',
-          Quantity: 5,
-          Price: 3200.0,
-          Date: '2023-02-20',
-          Type: 'SELL',
-          Broker: 'Upstox',
-          Currency: 'INR',
-        },
-      ];
-
-      const worksheet = XLSX.utils.json_to_sheet(sampleData);
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, 'Template');
-
-      const wbout = XLSX.write(workbook, { type: 'base64', bookType: 'xlsx' });
-      const filename = `Portfolio_Sample_Template.xlsx`;
-      const fileUri = `${FileSystem.cacheDirectory}${filename}`;
-
-      await FileSystem.writeAsStringAsync(fileUri, wbout, {
-        encoding: FileSystem.EncodingType.Base64,
-      });
-
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(fileUri, {
-          mimeType:
-            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-          dialogTitle: 'Download Sample Template',
-          UTI: 'com.microsoft.excel.xlsx',
-        });
-      } else {
-        Alert.alert(
-          'Sharing not available',
-          'Sharing is not available on this device.',
-        );
-      }
-    } catch (error) {
-      console.error('Sample Download Error:', error);
-      Alert.alert('Error', 'Failed to generate sample file.');
-    }
-  };
-
-  const handleImport = async () => {
-    try {
-      const result = await DocumentPicker.getDocumentAsync({
-        type: [
-          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-          'application/vnd.ms-excel',
-          'text/csv',
-          'text/comma-separated-values',
-          'application/csv',
-        ],
-        copyToCacheDirectory: true,
-      });
-
-      if (result.canceled) return;
-
-      const fileUri = result.assets[0].uri;
-      const fileName = result.assets[0].name.toLowerCase();
-      const isCsv = fileName.endsWith('.csv');
-
-      let jsonData;
-
-      if (isCsv) {
-        const fileContent = await FileSystem.readAsStringAsync(fileUri, {
-          encoding: FileSystem.EncodingType.UTF8,
-        });
-        const workbook = XLSX.read(fileContent, { type: 'string' });
-        const sheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[sheetName];
-        jsonData = XLSX.utils.sheet_to_json(worksheet);
-      } else {
-        const fileContent = await FileSystem.readAsStringAsync(fileUri, {
-          encoding: FileSystem.EncodingType.Base64,
-        });
-        const workbook = XLSX.read(fileContent, { type: 'base64' });
-        const sheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[sheetName];
-        jsonData = XLSX.utils.sheet_to_json(worksheet);
-      }
-
-      if (!jsonData || jsonData.length === 0) {
-        Alert.alert('Empty File', 'The imported file contains no data.');
-        return;
-      }
-
-      const ensureISOString = (val: any) => {
-        if (!val) return new Date().toISOString();
-        if (val instanceof Date) return val.toISOString();
-        if (typeof val === 'number') {
-          // Handle Excel serial date (Excel base date is Dec 30, 1899)
-          // 25569 is the number of days between Dec 30, 1899 and Jan 1, 1970
-          const date = new Date((val - 25569) * 86400 * 1000);
-          return date.toISOString();
-        }
-        if (typeof val === 'string') {
-          // Try to parse if it looks like a number
-          if (!isNaN(Number(val)) && val.trim() !== '') {
-            const date = new Date((Number(val) - 25569) * 86400 * 1000);
-            return date.toISOString();
-          }
-          const d = new Date(val);
-          if (!isNaN(d.getTime())) return d.toISOString();
-        }
-        return new Date().toISOString();
-      };
-
-      const newTransactions = jsonData
-        .map((row: any) => ({
-          id: Math.random().toString(36).substr(2, 9),
-          symbol: row.Symbol || row.symbol || '',
-          quantity: Number(row.Quantity || row.quantity || 0),
-          price: Number(row.Price || row.price || 0),
-          date: ensureISOString(row.Date || row.date),
-          type: (row.Type?.toUpperCase() === 'SELL' ? 'SELL' : 'BUY') as
-            | 'BUY'
-            | 'SELL',
-          currency: row.Currency || row.currency || 'INR',
-          broker: row.Broker || row.broker || '',
-        }))
-        .filter((t) => t.symbol && t.quantity > 0 && t.price >= 0);
-
-      if (newTransactions.length > 0) {
-        importTransactions(newTransactions);
-        Alert.alert(
-          'Success',
-          `Successfully imported ${newTransactions.length} transactions.`,
-        );
-      } else {
-        Alert.alert(
-          'Error',
-          'No valid transactions found in the file. Please use the Sample format.',
-        );
-      }
-    } catch (error) {
-      console.error('Import Error:', error);
-      Alert.alert(
-        'Import Failed',
-        'Ensure the file matches the sample format.',
-      );
-    }
-  };
 
   return (
     <View style={[styles.container, { backgroundColor: currColors.background }]}>
@@ -1929,7 +1614,7 @@ export default function ProfileScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Primary Hero Card: Investments & Net Worth */}
+          {/* Primary Hero Card: Net Worth */}
           <View
             style={[
               styles.summaryCard,
@@ -1939,46 +1624,6 @@ export default function ProfileScreen() {
               },
             ]}
           >
-            {/* Row 1: Investments */}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => {
-                handleHaptic();
-                setDataSheetType('investments');
-              }}
-              style={styles.summaryRow}
-            >
-              <View style={styles.summaryRowLeft}>
-                <View
-                  style={[
-                    styles.summaryIconBox,
-                    { backgroundColor: isDark ? currColors.cardSecondary : '#F2F2F7' },
-                  ]}
-                >
-                  <TrendingUp size={18} color={currColors.text} />
-                </View>
-                <View>
-                  <ThemedText style={[styles.summaryRowLabel, { color: currColors.text }]}>
-                    Investments
-                  </ThemedText>
-                  <ThemedText style={[styles.summaryRowSub, { color: currColors.textSecondary }]}>
-                    Portfolio valuation
-                  </ThemedText>
-                </View>
-              </View>
-              <View style={styles.summaryRowRight}>
-                <ThemedText style={[styles.summaryRowValue, { color: currColors.text }]}>
-                  {isPrivacyMode
-                    ? '••••••'
-                    : `${showCurrencySymbol ? '₹' : ''}${summary.totalValue.toLocaleString(undefined, { maximumFractionDigits: 0, notation: 'compact', compactDisplay: 'short' })}`}
-                </ThemedText>
-                <ChevronRight size={16} color={currColors.textSecondary} opacity={0.45} />
-              </View>
-            </TouchableOpacity>
-
-            <View style={[styles.summaryDivider, { backgroundColor: currColors.border }]} />
-
-            {/* Row 2: Net Worth */}
             <TouchableOpacity
               activeOpacity={0.7}
               onPress={() => {
@@ -2027,24 +1672,10 @@ export default function ProfileScreen() {
             ]}
           >
             {renderGroupRow({
-              icon: <TrendingUp size={18} color={currColors.text} />,
-              title: 'Investments Data',
-              subtitle: 'Sample templates, imports, backups & Excel export',
-              onPress: () => setDataSheetType('investments'),
-            })}
-            <View style={[styles.rowDivider, { backgroundColor: currColors.border }]} />
-            {renderGroupRow({
               icon: <Wallet size={18} color={currColors.text} />,
               title: 'Money Manager',
               subtitle: 'Manage cashflow, accounts, loans & budgets',
-              onPress: () => setDataSheetType('money_manager'),
-            })}
-            <View style={[styles.rowDivider, { backgroundColor: currColors.border }]} />
-            {renderGroupRow({
-              icon: <Cloud size={18} color={currColors.text} />,
-              title: 'Cloud Sync',
-              subtitle: 'Google Drive backup & synchronization',
-              onPress: () => router.push('/cloud-backup'),
+              onPress: () => setIsMoneyDataSheetOpen(true),
             })}
           </View>
 
@@ -2093,7 +1724,7 @@ export default function ProfileScreen() {
             {renderGroupRow({
               icon: <Trash2 size={18} color="#DC2626" />,
               title: 'Delete All Data',
-              subtitle: 'Wipe all local portfolio and money records',
+              subtitle: 'Wipe all local money manager records',
               onPress: handleDeleteData,
               isDestructive: true,
             })}
@@ -2105,8 +1736,8 @@ export default function ProfileScreen() {
 
         {/* Data Actions Bottom Sheet Drawer */}
         <ProfileDrawerSheet
-          visible={dataSheetType !== null}
-          onClose={() => setDataSheetType(null)}
+          visible={isMoneyDataSheetOpen}
+          onClose={() => setIsMoneyDataSheetOpen(false)}
           isDark={isDark}
           cardBg={currColors.card}
           borderColor={currColors.border}
@@ -2121,16 +1752,14 @@ export default function ProfileScreen() {
           >
             <View>
               <ThemedText style={[styles.modalTitle, { color: currColors.text }]}>
-                {dataSheetType === 'investments' ? 'Investments Data' : 'Money Manager Data'}
+                Money Manager Data
               </ThemedText>
               <ThemedText style={[styles.modalSubtitle, { color: currColors.textSecondary }]}>
-                {dataSheetType === 'investments'
-                  ? 'Import, export or backup stock portfolio'
-                  : 'Backup or restore accounts, loans and cashflow'}
+                Backup or restore accounts, loans and cashflow
               </ThemedText>
             </View>
             <TouchableOpacity
-              onPress={() => setDataSheetType(null)}
+              onPress={() => setIsMoneyDataSheetOpen(false)}
               style={[styles.closeButton, { backgroundColor: isDark ? currColors.cardSecondary : '#F2F2F7' }]}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
@@ -2142,72 +1771,40 @@ export default function ProfileScreen() {
             {renderModalActionRow({
               icon: <FileText size={18} color={currColors.text} />,
               title: 'Download Sample Template',
-              subtitle:
-                dataSheetType === 'investments'
-                  ? 'Stock portfolio Excel (.xlsx) template'
-                  : 'Money manager Excel (.xlsx) template',
+              subtitle: 'Money manager Excel (.xlsx) template',
               onPress: () => {
-                const type = dataSheetType;
-                setDataSheetType(null);
-                if (type === 'investments') {
-                  handleDownloadSample();
-                } else {
-                  handleDownloadMoneySample();
-                }
+                setIsMoneyDataSheetOpen(false);
+                handleDownloadMoneySample();
               },
             })}
             <View style={[styles.modalRowDivider, { backgroundColor: currColors.border }]} />
             {renderModalActionRow({
               icon: <Upload size={18} color={currColors.text} />,
               title: 'Import Data',
-              subtitle:
-                dataSheetType === 'investments'
-                  ? 'Import stock trades from Excel / CSV file'
-                  : 'Restore cashflow, accounts, and loans from Excel',
+              subtitle: 'Restore cashflow, accounts, and loans from Excel',
               onPress: () => {
-                const type = dataSheetType;
-                setDataSheetType(null);
-                if (type === 'investments') {
-                  handleImport();
-                } else {
-                  handleImportMoney();
-                }
+                setIsMoneyDataSheetOpen(false);
+                handleImportMoney();
               },
             })}
             <View style={[styles.modalRowDivider, { backgroundColor: currColors.border }]} />
             {renderModalActionRow({
               icon: <Database size={18} color={currColors.text} />,
               title: 'Backup Data',
-              subtitle:
-                dataSheetType === 'investments'
-                  ? 'Export trades as a clean CSV snapshot'
-                  : 'Generate a multi-sheet backup workbook',
+              subtitle: 'Generate a multi-sheet backup workbook',
               onPress: () => {
-                const type = dataSheetType;
-                setDataSheetType(null);
-                if (type === 'investments') {
-                  handleBackup();
-                } else {
-                  handleBackupMoney();
-                }
+                setIsMoneyDataSheetOpen(false);
+                handleBackupMoney();
               },
             })}
             <View style={[styles.modalRowDivider, { backgroundColor: currColors.border }]} />
             {renderModalActionRow({
               icon: <Download size={18} color={currColors.text} />,
               title: 'Export to Excel',
-              subtitle:
-                dataSheetType === 'investments'
-                  ? 'Export complete stock ledger to .xlsx'
-                  : 'Export all accounts, EMIs, and budgets to .xlsx',
+              subtitle: 'Export all accounts, EMIs, and budgets to .xlsx',
               onPress: () => {
-                const type = dataSheetType;
-                setDataSheetType(null);
-                if (type === 'investments') {
-                  handleExport();
-                } else {
-                  handleExportMoney();
-                }
+                setIsMoneyDataSheetOpen(false);
+                handleExportMoney();
               },
             })}
           </View>

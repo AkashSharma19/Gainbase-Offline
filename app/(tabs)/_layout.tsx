@@ -11,10 +11,7 @@ import * as Haptics from 'expo-haptics';
 import { Tabs, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
-  Compass,
-  Sparkles,
   User,
-  Wallet,
   CreditCard,
   LayoutDashboard,
   Landmark,
@@ -23,7 +20,6 @@ import {
 
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
-import { useAppModeStore } from '@/store/useAppModeStore';
 
 interface TabDefinition {
   name: string;
@@ -38,74 +34,18 @@ function CustomFloatingTabBar({ state, descriptors, navigation }: any) {
   const colorScheme = useColorScheme() ?? 'dark';
   const isDark = colorScheme === 'dark';
   const currColors = Colors[colorScheme];
-  const { activeMode, setActiveMode, setIsTransitioning } = useAppModeStore();
-  const isInvestMode = activeMode === 'investments';
-
-  const handleToggleMode = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-    setIsTransitioning(true);
-    const nextMode = activeMode === 'investments' ? 'money' : 'investments';
-    setActiveMode(nextMode);
-    try {
-      router.replace('/(tabs)');
-    } catch {
-      // ignore
-    }
-    setTimeout(() => {
-      setIsTransitioning(false);
-    }, 320);
-  };
 
   const currentRoute = state.routes[state.index];
   const descriptor = descriptors ? descriptors[currentRoute.key] : null;
   const isTabBarHidden = descriptor?.options?.tabBarStyle?.display === 'none';
   if (isTabBarHidden) return null;
 
-  const activeColor = isInvestMode ? '#0A84FF' : currColors.tintMoney;
-  const activeGradient = isInvestMode
-    ? (['#0A84FF', '#005AC1'] as const)
-    : isDark
-      ? (['#00C9A7', '#028E75'] as const)
-      : (['#00A887', '#007A63'] as const);
+  const activeColor = currColors.tintMoney;
+  const activeGradient = isDark
+    ? (['#00C9A7', '#028E75'] as const)
+    : (['#00A887', '#007A63'] as const);
 
-  const investTabs: TabDefinition[] = [
-    {
-      name: 'index',
-      label: 'Portfolio',
-      icon: ({ color, focused }) => (
-        <Wallet size={19} color={color} strokeWidth={focused ? 2.4 : 1.8} />
-      ),
-    },
-    {
-      name: 'insights',
-      label: 'Insights',
-      icon: ({ color, focused }) => (
-        <Sparkles size={19} color={color} strokeWidth={focused ? 2.4 : 1.8} />
-      ),
-    },
-    {
-      name: 'add',
-      label: 'Add',
-      isCenterAdd: true,
-      icon: () => <Plus size={22} color="#FFFFFF" strokeWidth={2.6} />,
-    },
-    {
-      name: 'explore',
-      label: 'Explore',
-      icon: ({ color, focused }) => (
-        <Compass size={19} color={color} strokeWidth={focused ? 2.4 : 1.8} />
-      ),
-    },
-    {
-      name: 'profile',
-      label: 'Profile',
-      icon: ({ color, focused }) => (
-        <User size={19} color={color} strokeWidth={focused ? 2.4 : 1.8} />
-      ),
-    },
-  ];
-
-  const moneyTabs: TabDefinition[] = [
+  const currentTabs: TabDefinition[] = [
     {
       name: 'index',
       label: 'Dashboard',
@@ -142,8 +82,6 @@ function CustomFloatingTabBar({ state, descriptors, navigation }: any) {
     },
   ];
 
-  const currentTabs = isInvestMode ? investTabs : moneyTabs;
-
   return (
     <View
       pointerEvents="box-none"
@@ -173,11 +111,7 @@ function CustomFloatingTabBar({ state, descriptors, navigation }: any) {
                 activeOpacity={0.82}
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-                  if (isInvestMode) {
-                    router.push('/add-transaction');
-                  } else {
-                    router.push('/add-money-transaction');
-                  }
+                  router.push('/add-money-transaction');
                 }}
                 style={[styles.centerAddPill, { shadowColor: activeColor }]}
               >
@@ -201,32 +135,18 @@ function CustomFloatingTabBar({ state, descriptors, navigation }: any) {
               key={tab.name}
               activeOpacity={0.7}
               onPress={() => {
-                if (tab.name === 'index' && isFocused) {
-                  // Tapping active Tab 1 toggles between Investments and Money Manager
-                  handleToggleMode();
-                } else if (!isFocused) {
+                if (!isFocused) {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
                   const targetPath = tab.name === 'index' ? '/(tabs)' : `/(tabs)/${tab.name}`;
                   router.navigate(targetPath as any);
                 }
               }}
-              onLongPress={() => {
-                if (tab.name === 'index') {
-                  // Long pressing Tab 1 from any screen toggles mode immediately
-                  handleToggleMode();
-                }
-              }}
-              delayLongPress={350}
               style={[
                 styles.tabButton,
                 isFocused && {
-                  backgroundColor: isInvestMode
-                    ? isDark
-                      ? 'rgba(10, 132, 255, 0.16)'
-                      : 'rgba(10, 132, 255, 0.10)'
-                    : isDark
-                      ? 'rgba(0, 201, 167, 0.16)'
-                      : 'rgba(0, 135, 110, 0.12)',
+                  backgroundColor: isDark
+                    ? 'rgba(0, 201, 167, 0.16)'
+                    : 'rgba(0, 135, 110, 0.12)',
                 },
               ]}
             >
@@ -265,13 +185,10 @@ export default function TabLayout() {
         }}
       >
         <Tabs.Screen name="index" />
-        <Tabs.Screen name="insights" />
         <Tabs.Screen name="money-accounts" />
         <Tabs.Screen name="add" />
-        <Tabs.Screen name="explore" />
         <Tabs.Screen name="money-loans" />
         <Tabs.Screen name="profile" />
-        <Tabs.Screen name="two" options={{ tabBarStyle: { display: 'none' } }} />
       </Tabs>
     </View>
   );

@@ -53,6 +53,8 @@ export function AccountPickerModal({
   const insets = useSafeAreaInsets();
 
   const accounts = useMoneyStore((state) => state.accounts);
+  const isPrivacyMode = useMoneyStore((state) => state.isPrivacyMode);
+  const showCurrencySymbol = useMoneyStore((state) => state.showCurrencySymbol);
   const [searchQuery, setSearchQuery] = useState('');
 
   const activeAccounts = useMemo(() => {
@@ -83,14 +85,23 @@ export function AccountPickerModal({
       map[sec].push(acc);
     }
 
-    const sections: { title: string; data: Account[] }[] = [];
+    const sections: { title: string; total: number; data: Account[] }[] = [];
     for (const secName of ACCOUNT_SECTION_ORDER) {
       if (map[secName] && map[secName].length > 0) {
-        sections.push({ title: secName, data: map[secName] });
+        const total = map[secName].reduce(
+          (sum, acc) => (acc.includeInAssets === false ? sum : sum + acc.balance),
+          0
+        );
+        sections.push({ title: secName, total, data: map[secName] });
       }
     }
     return sections;
   }, [filteredAccounts]);
+
+  const formatAmount = (val: number) => {
+    if (isPrivacyMode) return '••••••';
+    return formatCurrencyINR(val, showCurrencySymbol, 0);
+  };
 
   const handleClose = () => {
     onClose();
@@ -177,28 +188,55 @@ export function AccountPickerModal({
           ) : (
             groupedAccounts.map((section) => (
               <View key={section.title} style={styles.accountSectionBlock}>
-                <ThemedText
-                  style={[styles.accountSectionTitle, { color: currColors.textSecondary }]}
-                >
-                  {section.title}
-                </ThemedText>
+                <View style={styles.sectionHeaderRow}>
+                  <ThemedText
+                    style={[styles.sectionTitle, { color: currColors.textSecondary }]}
+                  >
+                    {section.title}
+                  </ThemedText>
+                  <View
+                    style={[
+                      styles.headerLine,
+                      { backgroundColor: currColors.border },
+                    ]}
+                  />
+                  <ThemedText
+                    style={[
+                      styles.sectionTotal,
+                      { color: section.total < 0 ? '#FF3B30' : currColors.text },
+                    ]}
+                  >
+                    {formatAmount(section.total)}
+                  </ThemedText>
+                </View>
 
-                <View style={styles.accountSectionCards}>
+                <View>
                   {section.data.map((item) => {
                     const isSelected = selectedAccountId === item.id;
+                    const cleanNum = item.accountNumber
+                      ? item.accountNumber.replace(/[^0-9]/g, '')
+                      : '';
+                    const last4 = cleanNum.length >= 4 ? cleanNum.slice(-4) : cleanNum;
+                    const subtitle = last4
+                      ? `•••• ${last4}`
+                      : item.institution &&
+                          item.institution.trim().toLowerCase() !== item.name.trim().toLowerCase()
+                        ? item.institution
+                        : null;
+
                     return (
                       <TouchableOpacity
                         key={item.id}
                         style={[
-                          styles.accountCardItem,
-                          {
-                            backgroundColor: isSelected
-                              ? isDark
-                                ? '#00C9A718'
-                                : '#00C9A70E'
-                              : currColors.card,
-                            borderColor: isSelected ? currColors.tintMoney : currColors.border,
-                            borderWidth: isSelected ? 1.5 : 1,
+                          styles.flatRow,
+                          item.includeInAssets === false && { opacity: 0.55 },
+                          isSelected && {
+                            backgroundColor: isDark
+                              ? 'rgba(0, 201, 167, 0.12)'
+                              : 'rgba(0, 135, 110, 0.08)',
+                            borderRadius: 14,
+                            paddingHorizontal: 10,
+                            marginHorizontal: -10,
                           },
                         ]}
                         onPress={() => {
@@ -217,27 +255,39 @@ export function AccountPickerModal({
                             >
                               {item.name}
                             </ThemedText>
-                            <ThemedText
-                              style={[
-                                styles.accountCardSubtitle,
-                                { color: currColors.textSecondary },
-                              ]}
-                              numberOfLines={1}
-                            >
-                              {item.institution ||
-                                item.accountNumber ||
-                                (item.type === 'wallet'
-                                  ? 'Cash Wallet'
-                                  : item.type.replace('_', ' ').toUpperCase())}
-                            </ThemedText>
+                            {subtitle ? (
+                              <ThemedText
+                                style={[
+                                  styles.accountCardSubtitle,
+                                  { color: currColors.textSecondary },
+                                ]}
+                                numberOfLines={1}
+                              >
+                                {subtitle}
+                              </ThemedText>
+                            ) : null}
                           </View>
                         </View>
 
-                        <ThemedText
-                          style={[styles.accountCardBalance, { color: currColors.text }]}
-                        >
-                          {formatCurrencyINR(item.balance, true, 0)}
-                        </ThemedText>
+                        <View style={styles.accountCardRight}>
+                          <ThemedText
+                            style={[
+                              styles.accountCardBalance,
+                              { color: item.balance < 0 ? '#FF3B30' : currColors.text },
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {formatAmount(item.balance)}
+                          </ThemedText>
+                          {isSelected ? (
+                            <Check
+                              size={16}
+                              color={currColors.tintMoney}
+                              strokeWidth={2.6}
+                              style={{ marginLeft: 8 }}
+                            />
+                          ) : null}
+                        </View>
                       </TouchableOpacity>
                     );
                   })}
@@ -342,51 +392,61 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   accountModalScrollContent: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 20,
     paddingBottom: 110,
   },
   accountSectionBlock: {
     marginBottom: 20,
   },
-  accountSectionTitle: {
-    fontSize: 10,
-    fontFamily: 'Outfit_700Bold',
-    letterSpacing: 1,
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     marginBottom: 8,
-    marginLeft: 4,
-    textTransform: 'uppercase',
+    marginTop: 4,
+    gap: 10,
   },
-  accountSectionCards: {
-    gap: 8,
+  sectionTitle: {
+    fontSize: 13,
+    fontFamily: 'Outfit_600SemiBold',
   },
-  accountCardItem: {
+  headerLine: {
+    flex: 1,
+    height: StyleSheet.hairlineWidth,
+  },
+  sectionTotal: {
+    fontSize: 13,
+    fontFamily: 'Outfit_600SemiBold',
+  },
+  flatRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 12,
+    paddingVertical: 12,
   },
   accountCardLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
-    marginRight: 10,
+    marginRight: 12,
   },
   accountCardInfo: {
     flex: 1,
   },
   accountCardName: {
-    fontSize: 14,
+    fontSize: 15,
     fontFamily: 'Outfit_600SemiBold',
   },
   accountCardSubtitle: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'Outfit_400Regular',
     marginTop: 1,
   },
+  accountCardRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   accountCardBalance: {
-    fontSize: 13,
+    fontSize: 15.5,
     fontFamily: 'Outfit_600SemiBold',
   },
   accountEmptyState: {

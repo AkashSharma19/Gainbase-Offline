@@ -39,7 +39,6 @@ import { BackButton } from '@/components/BackButton';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useMoneyStore } from '@/store/useMoneyStore';
-import { usePortfolioStore } from '@/store/usePortfolioStore';
 import { MoneyTransaction, Account, AccountType } from '@/types/money';
 import { BankLogo } from '@/components/BankLogo';
 import { CategoryIcon } from '@/components/CategoryIcon';
@@ -132,7 +131,7 @@ export default function AddMoneyTransactionScreen() {
   const isDark = colorScheme === 'dark';
   const insets = useSafeAreaInsets();
 
-  const showCurrencySymbol = usePortfolioStore((state) => state.showCurrencySymbol);
+  const showCurrencySymbol = useMoneyStore((state) => state.showCurrencySymbol);
   const currencySymbol = showCurrencySymbol !== false ? '₹' : '$';
 
   const storeCategories = useMoneyStore((state) => state.categories) || {

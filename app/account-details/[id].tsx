@@ -24,7 +24,6 @@ import { BackButton } from '@/components/BackButton';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useMoneyStore } from '@/store/useMoneyStore';
-import { usePortfolioStore } from '@/store/usePortfolioStore';
 import { Category3DIcon } from '@/components/Category3DIcon';
 import { BankLogo } from '@/components/BankLogo';
 import { CATEGORY_3D_ICONS_LIST } from '@/constants/Category3DIcons';
@@ -49,16 +48,8 @@ export default function AccountDetailsScreen() {
     removeMoneyTransaction,
   } = useMoneyStore();
 
-  const isPrivacyMode = usePortfolioStore((state) => state.isPrivacyMode);
-  const showCurrencySymbol = usePortfolioStore((state) => state.showCurrencySymbol);
-
-  const transactions = usePortfolioStore((state) => state.transactions);
-  const tickers = usePortfolioStore((state) => state.tickers);
-  const getAllocationData = usePortfolioStore((state) => state.getAllocationData);
-
-  const brokerAllocations = useMemo(() => {
-    return getAllocationData('Broker');
-  }, [getAllocationData, transactions, tickers]);
+  const isPrivacyMode = useMoneyStore((state) => state.isPrivacyMode);
+  const showCurrencySymbol = useMoneyStore((state) => state.showCurrencySymbol);
 
   const account = useMemo(() => {
     return accounts.find((acc) => acc.id === id);
@@ -116,22 +107,9 @@ export default function AccountDetailsScreen() {
     return (totalUtilized / account.creditLimit) * 100;
   }, [account, blockedAmount]);
 
-  // Investment account broker allocation stats
-  const brokerAlloc = useMemo(() => {
-    if (!account || account.type !== 'investment' || !account.linkedBroker) return null;
-    return brokerAllocations.find(
-      (b) => b.name.toLowerCase().trim() === account.linkedBroker!.toLowerCase().trim()
-    );
-  }, [account, brokerAllocations]);
-
-  // Effective balance (evaluated live for linked broker investment accounts)
   const effectiveBalance = useMemo(() => {
-    if (!account) return 0;
-    if (account.type === 'investment' && account.linkedBroker && brokerAlloc) {
-      return brokerAlloc.value;
-    }
-    return account.balance;
-  }, [account, brokerAlloc]);
+    return account ? account.balance : 0;
+  }, [account]);
 
   const handleHaptic = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -434,34 +412,6 @@ export default function AccountDetailsScreen() {
                   {formatAmount(account.balance)}
                 </ThemedText>
               </ThemedText>
-
-              {brokerAlloc && (
-                <View
-                  style={[
-                    styles.returnPillBadge,
-                    {
-                      backgroundColor:
-                        brokerAlloc.pnl >= 0 ? '#34C75924' : '#FF3B3024',
-                    },
-                  ]}
-                >
-                  {brokerAlloc.pnl >= 0 ? (
-                    <TrendingUp size={12} color="#34C759" style={{ marginRight: 4 }} />
-                  ) : (
-                    <TrendingDown size={12} color="#FF3B30" style={{ marginRight: 4 }} />
-                  )}
-                  <ThemedText
-                    style={[
-                      styles.returnPillText,
-                      { color: brokerAlloc.pnl >= 0 ? '#34C759' : '#FF3B30' },
-                    ]}
-                  >
-                    {brokerAlloc.pnl >= 0 ? '+' : ''}
-                    {formatAmount(brokerAlloc.pnl)} ({brokerAlloc.pnl >= 0 ? '+' : ''}
-                    {brokerAlloc.pnlPercentage.toFixed(1)}%)
-                  </ThemedText>
-                </View>
-              )}
             </View>
           )}
 

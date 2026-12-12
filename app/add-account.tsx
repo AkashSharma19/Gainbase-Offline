@@ -37,7 +37,6 @@ import { useColorScheme } from '@/components/useColorScheme';
 import { CATEGORY_3D_ICONS_LIST } from '@/constants/Category3DIcons';
 import Colors from '@/constants/Colors';
 import { useMoneyStore } from '@/store/useMoneyStore';
-import { usePortfolioStore } from '@/store/usePortfolioStore';
 import { Account, AccountType } from '@/types/money';
 import { formatIndianAmount, parseIndianAmount } from '@/utils/formatters';
 
@@ -125,7 +124,6 @@ export default function AddAccountScreen() {
   const insets = useSafeAreaInsets();
 
   const { accounts, addAccount, updateAccount } = useMoneyStore();
-  const portfolioTransactions = usePortfolioStore((state) => state.transactions);
 
   const editingAccount = useMemo(() => {
     return id ? accounts.find((acc) => String(acc.id) === String(id)) : null;
@@ -339,14 +337,10 @@ export default function AddAccountScreen() {
     router.back();
   };
 
-  // Broker list with deduplication
+  // Broker list
   const availableBrokers = useMemo(() => {
-    const portfolioBrokers = portfolioTransactions
-      .map((t) => t.broker)
-      .filter(Boolean) as string[];
-    const merged = new Set([...portfolioBrokers, ...POPULAR_BROKERS]);
-    return Array.from(merged);
-  }, [portfolioTransactions]);
+    return [...POPULAR_BROKERS];
+  }, []);
 
   const filteredBrokers = useMemo(() => {
     if (!brokerSearchQuery.trim()) return availableBrokers;

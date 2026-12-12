@@ -32,7 +32,6 @@ import { ThemedText } from '@/components/ThemedText';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useMoneyStore } from '@/store/useMoneyStore';
-import { usePortfolioStore } from '@/store/usePortfolioStore';
 import { Category3DIcon } from '@/components/Category3DIcon';
 import { BackButton } from '@/components/BackButton';
 
@@ -134,8 +133,8 @@ export default function MoneyAnalyticsScreen() {
   const currColors = Colors[colorScheme];
 
   const { moneyTransactions, categoryMetadata } = useMoneyStore();
-  const isPrivacyMode = usePortfolioStore((state) => state.isPrivacyMode);
-  const showCurrencySymbol = usePortfolioStore((state) => state.showCurrencySymbol);
+  const isPrivacyMode = useMoneyStore((state) => state.isPrivacyMode);
+  const showCurrencySymbol = useMoneyStore((state) => state.showCurrencySymbol);
 
   const [timeFrame, setTimeFrame] = useState<TimeFrame>('month');
   const [selectedDate, setSelectedDate] = useState(new Date());

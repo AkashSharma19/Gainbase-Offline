@@ -130,15 +130,6 @@ export default function AddBudgetScreen() {
       addBudget(budgetData);
     }
 
-    // Trigger background sync to propagate to cloud immediately
-    try {
-      import('@/utils/syncEngine').then(({ syncAllData }) => {
-        syncAllData().catch((e) => console.warn('Background sync error on budget save:', e));
-      });
-    } catch (e) {
-      console.warn('Sync dispatch error:', e);
-    }
-
     router.back();
   };
 

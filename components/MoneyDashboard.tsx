@@ -31,7 +31,6 @@ import Colors from '../constants/Colors';
 import { getTicketCardPath } from '../constants/folderTheme';
 import { getEffectiveLoanOutstanding, getEffectiveSubscriptionNextPaymentDate, getNextLoanDuePayment } from '../lib/finance';
 import { useMoneyStore } from '../store/useMoneyStore';
-import { usePortfolioStore } from '../store/usePortfolioStore';
 import { MoneyTransaction } from '../types/money';
 import { Category3DIcon } from './Category3DIcon';
 import { MoneyActivityCalendar } from './MoneyActivityCalendar';
@@ -170,13 +169,9 @@ export function MoneyDashboard() {
     getMonthlySubscriptionBurden,
   } = useMoneyStore();
 
-  const isPrivacyMode = usePortfolioStore((state) => state.isPrivacyMode);
-  const togglePrivacyMode = usePortfolioStore((state) => state.togglePrivacyMode);
-  const showCurrencySymbol = usePortfolioStore((state) => state.showCurrencySymbol);
-
-  // Subscribe to portfolio transactions and tickers so net worth updates live
-  const portfolioTransactions = usePortfolioStore((state) => state.transactions);
-  const portfolioTickers = usePortfolioStore((state) => state.tickers);
+  const isPrivacyMode = useMoneyStore((state) => state.isPrivacyMode);
+  const togglePrivacyMode = useMoneyStore((state) => state.togglePrivacyMode);
+  const showCurrencySymbol = useMoneyStore((state) => state.showCurrencySymbol);
 
   // Filter state for transactions list
   const [activeFilter, setActiveFilter] = useState<'all' | 'income' | 'expense' | 'transfer'>('all');

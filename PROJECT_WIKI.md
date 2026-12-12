@@ -11,45 +11,32 @@ Welcome to the **Gainbase** Project Wiki. This document serves as the comprehens
 - [3. Application Modes & Flow](#3-application-modes--flow)
 - [4. State Management (Zustand Stores)](#4-state-management-zustand-stores)
 - [5. Business Logic & Financial Calculations](#5-business-logic--financial-calculations)
-- [6. Background Fetch, Cloud Sync & OTA Updates](#6-background-fetch-cloud-sync--ota-updates)
+- [6. Background Backup & OTA Updates](#6-background-backup--ota-updates)
 - [7. Maintenance Protocol for AI Agents](#7-maintenance-protocol-for-ai-agents)
 
 ---
 
 ## 1. Overview & Architecture
 
-**Gainbase** is an iOS & Android application built using **React Native** (0.88.0) and **Expo** (~58.0.19) with the **Expo Router** file-based navigation. It is designed to combine portfolio investment tracking with cash-flow/personal budget management and Over-The-Air (OTA) continuous deployment. 
+**Gainbase** is an offline-first iOS & Android personal finance and cash-flow management application built using **React Native** (0.88.0) and **Expo** (~58.0.19) with **Expo Router** file-based navigation. It combines account/net-worth tracking, daily expense & income logging, loan & EMI amortization, recurring subscription tracking, monthly budgeting, AI financial assistance, Excel import/export, and Over-The-Air (OTA) continuous deployment.
 
 ### High-Level Architecture Diagram
 ```mermaid
 graph TD
-    AppRouter["Expo Router (app/)"] -->|Determines active mode| HomeScreen["AppHomeScreen (app/(tabs)/index.tsx)"]
-    HomeScreen --> AppSwitcher["AppSwitcher (components/)"]
+    AppRouter["Expo Router (app/)"] --> HomeScreen["AppHomeScreen (app/(tabs)/index.tsx)"]
+    HomeScreen --> MoneyDashboard["MoneyDashboard (components/MoneyDashboard.tsx)"]
     
     subgraph Zustand Stores (AsyncStorage Persisted)
-        PortfolioStore["usePortfolioStore (store/)"]
         MoneyStore["useMoneyStore (store/)"]
-        AppModeStore["useAppModeStore (store/)"]
+        AiStore["useAiStore (store/)"]
     end
     
-    subgraph Core Features
-        InvestmentsMode["Investments Tracker Mode"]
-        MoneyMode["Money Manager Mode"]
-    end
-    
-    AppModeStore -->|activeMode: 'investments' | InvestmentsMode
-    AppModeStore -->|activeMode: 'money' | MoneyMode
-    
-    InvestmentsMode -.->|Reads state| PortfolioStore
-    MoneyMode -.->|Reads state| MoneyStore
-    
-    PortfolioStore -->|Calculates XIRR & Projections| FinanceLib["Finance Library (lib/finance.ts)"]
-    PortfolioStore -->|Calculates Recommendations| InsightsHook["useInsights (hooks/)"]
+    MoneyDashboard -.->|Reads state & preferences| MoneyStore
+    MoneyStore -->|Calculates EMI & Subscription cycles| FinanceLib["Finance Library (lib/finance.ts)"]
     
     subgraph Continuous Deployment
         EASCloud["EAS Update CDN (Expo)"] -->|OTA Bundle Updates| AppUpdate["AppUpdateCard (components/AppUpdateCard.tsx)"]
     end
-end
 ```
 
 ---
@@ -66,11 +53,11 @@ Here is the functional map of the directory tree and key files:
 | `constants/` | Constant configurations (colors, APIs, dimensions). | `Colors.ts` (light/dark themes), `folderTheme.ts` (Shared folder color palettes, dynamic HSL-to-hex pastel generator, icon keyword matchers, and SVG path generators for interlocking ribbon cards, ticket hero cards, and folder details dossier cards), `Category3DIcons.ts` (Comprehensive 3D icons catalog with expanded streaming, music, gaming, tech, and subscription icons [Target, Rocket, Star, Crown, Shield, Fire, Coin, Investments], fuzzy keyword matcher `findBest3DIconForText`, and auto-suggestions), `Api.ts` (API configuration endpoints). |
 | `hooks/` | Business-logic custom hooks. | `useInsights.ts` (investment flags: buy, sell/hold, observe). |
 | `lib/` | Core business logic, mathematical engines, parsers, and financial algorithms. | `finance.ts` (Next loan due date calculation, cycle advancement/step-back, `getEffectiveSubscriptionNextPaymentDate` reconciling `nextPaymentDate` against `subscriptionPayments`, and `getEffectiveLoanOutstanding` reconciling loan principal against logged `emiPayments` principal portions), `xirr.ts` (Bisection/Newton-Raphson XIRR calculator), `analyticsHelper.ts` (Aggregation & benchmarking engine), `taxCalculator.ts` (Capital gains tax engine), `geminiHelper.ts` (Gemini API bridge & system prompts), `csvImporter.ts` (Tradebook CSV ingestion engine). |
-| `store/` | Zustand state management with storage persistence. | `usePortfolioStore.ts`, `useMoneyStore.ts`, `useAppModeStore.ts`, `useAiStore.ts` (Gemini chat messages with `ChatAction` ledger commands and AI stock insights). |
+| `store/` | Zustand state management with storage persistence. | `useMoneyStore.ts` (accounts, moneyTransactions, loans, emiPayments, budgets, subscriptions, subscriptionPayments, categories, user profile, theme, privacy/currency preferences, and sync metadata), `useAiStore.ts` (Gemini chat messages with `ChatAction` ledger commands). |
 | `tasks/` | Background automation tasks. | `backgroundFetch.ts` (registers periodic data backup jobs). |
 | `types/` | TypeScript interface definitions. | `index.ts` (portfolio types), `money.ts` (money manager types). |
 | `utils/` | Utility helpers & sync engine. | `formatters.ts` (Universal Indian numbering system `en-IN` amount formatting, live input comma masking, calculator expression parsing, and currency helpers), `syncEngine.ts` (Two-way incremental sync between local store and Supabase). |
-| `services/` | Peripheral external service adapters. | `MarketDataSyncService.ts` (Batches and synchronizes live Twelve Data market prices, 52W range, and logos into Supabase `public.tickers`), `TwelveDataService.ts` (Twelve Data Market Data API client providing live quotes, 52-week metrics, real-time USD/INR Forex exchange rates, `normalizeTickerKey` prefix/suffix stripper, and logo resolution), `DataExportService.ts` (exports/imports transactions backup), `logoService.ts` (Official high-res company vector logos, sector normalizer, and stock utilities). |
+| `services/` | Peripheral external service adapters. | `DataExportService.ts` (exports local Money Manager data backup to JSON). |
 
 ---
 
@@ -258,47 +245,13 @@ All stores use `AsyncStorage` via Zustand's `persist` middleware to survive app 
 
 ---
 
-## 6. Background Automation & Cloud Sync
+## 6. Background Backup & OTA Updates
 
-### A. 12-Hour Background AI Insights Engine
-*   **Location**: [AiBackgroundService.ts](file:///Users/akashsharma/Documents/Gainbase/services/AiBackgroundService.ts), [useAiStore.ts](file:///Users/akashsharma/Documents/Gainbase/store/useAiStore.ts), and mounted in [_layout.tsx](file:///Users/akashsharma/Documents/Gainbase/app/_layout.tsx).
-*   **Behavior**:
-    *   **Trigger**: Automatically checks on app start (after Zustand store hydration) and on foreground resume (`AppState === 'active'`).
-    *   **Throttling**: Enforces a strict 12-hour interval (`12 * 60 * 60 * 1000` ms) using `lastAiInsightsRunTimestamp` persisted in `useAiStore`.
-    *   **API Key Guard**: If the user has not configured a Gemini API key (`!geminiApiKey?.trim()`), the runner immediately terminates without executing or throwing alerts.
-    *   **Silent Generation**: Evaluates active Stock Portfolio positions (`aiStockInsights`), silently updating stores in the background without navigating away from the current screen or interrupting the user.
-
-### B. Background Data Backup
+### A. Background Data Backup
 *   **Location**: [backgroundFetch.ts](file:///Users/akashsharma/Documents/Gainbase/tasks/backgroundFetch.ts)
-*   **Behavior**: Fires periodically (every 24 hours) in the background. Attempts to serialize user transactions/portfolio data to `Gainbase/data.json` under `FileSystem.documentDirectory` for secure local backup.
+*   **Behavior**: Fires periodically (every 24 hours) in the background. Serializes local Money Manager data (`useMoneyStore`) to `Gainbase/data.json` under `FileSystem.documentDirectory` for local backup.
 
-### C. Supabase Cloud Sync & Authentication
-*   **Location**: [syncEngine.ts](file:///Users/akashsharma/Documents/Gainbase/utils/syncEngine.ts) & [cloud-backup.tsx](file:///Users/akashsharma/Documents/Gainbase/app/cloud-backup.tsx)
-*   **Authentication Methods**: Supports Cross-Platform Native Google Sign-In (`@react-native-google-signin/google-signin`):
-    *   **iOS**: Configured with `GOOGLE_IOS_CLIENT_ID` and `iosUrlScheme` (`com.googleusercontent.apps...`) in `app.json`.
-    *   **Android**: Handled natively by Google Play Services. Uses `com.akashsharma.gainbase` package name and signing certificate SHA-1 fingerprint (registered as an Android OAuth Client ID in Google Cloud Console). Both platforms request ID Tokens against `GOOGLE_WEB_CLIENT_ID`, which Supabase Auth validates via `supabase.auth.signInWithIdToken`.
-*   **Sync Behavior**: 
-    1.  Automatically triggers on app launch (once local Zustand persist hydration from AsyncStorage finishes) and manual trigger on the Cloud Sync screen.
-    2.  Compares local and remote database rows by unique `id` and `updatedAt` timestamps.
-    3.  Upserts new/edited items in batch to Supabase.
-    4.  Processes deletions (hard deletes / synchronization) without losing cloud backups during local device resets.
-    5.  When local data is cleared or empty on the device, cloud sync automatically adopts the device and pulls all cloud data down cleanly without device mismatch blocks.
-    6.  Sanitizes and normalizes all timestamp and date fields to valid ISO-8601 strings (preventing PostgreSQL empty string timestamp syntax errors).
-    7.  Features intelligent content-fingerprint deduplication across all 10 tables, preventing double records and automatically purging duplicate cloud copies on resync.
-    8.  Maintains strict foreign key integrity by dynamically remapping parent IDs (e.g. accounts, loans, budgets, subscriptions) on child entities, pushing parent tables first, and deleting child records before parents.
-    9.  Syncs the `logo` column for accounts (added to local store and remote Supabase db table `accounts`).
-    10. Synchronizes custom `categories`, `categoryMetadata`, `loan_icons`, and `subscription_icons` via Supabase Auth `user_metadata` (`supabase.auth.updateUser`) and database tables, ensuring 3D icons, loan/subscription custom icons, and category metadata seamlessly persist across multi-device sync and cloud backup restores without resetting.
-    11. Full 4-Way Data Pipeline Coverage: Cloud Sync (Supabase), Sample Templates (.xlsx multi-sheet), JSON/Excel Backup (.json / .xlsx), Import (.xlsx / .csv), and Export (.xlsx) span all 8 financial entities (Transactions, Accounts, Loans, EMIPayments, Subscriptions, SubscriptionPayments, Budgets, Categories) with zero data loss.
-
-### C. Ticker Price Synchronization & Market Data
-*   **Behavior**:
-    1. **Google Sheet & Supabase Integration**: Portfolio ticker metadata (Current Value, Yesterday Close, High52, Low52, Company Name, Asset Type, Sector, PE, Market Cap, Historical data) is ingested directly from the user's Google Sheet into Supabase `public.tickers` table.
-    2. **Local Store Hydration (`fetchTickers`)**: `usePortfolioStore` fetches authentic ticker records from Supabase on app start, sync, and pull-to-refresh. Merges intelligently with local store state without wiping existing live prices (protecting against zero/null overwrites from Google Sheet formulas for ETFs), and automatically initiates live quote fetches for any active user holdings that lack pricing.
-    3. **Twelve Data Market Data Integration (`TwelveDataService`)**: Provides on-demand real-time stock quotes, 52-week high/low metrics, and official logos for global equities and Indian tickers as a live fallback and expansion layer. Search queries are strictly filtered to the top 4 premier exchanges (**NYSE, NASDAQ, NSE, BSE**), automatically excluding obscure secondary cross-listings. Foreign currencies (USD/EUR/etc.) are automatically converted to INR using real-time Forex exchange rates.
-    4. **High-Resolution Stock Logo Engine (`getCompanyLogoUrl`)**: Dynamically resolves official company logos across the application (Stock Details Hero Card, Explore search & watchlist, Top Movers, Holdings/Allocations, and Transaction Pickers) matching against clean company domains, Twelve Data logos, and ticker symbols.
-    5. **Direct Google Sheet Search**: Search across **Explore** and **Add Transaction** operates directly and exclusively against the user's authentic Google Sheet database (`tickers` store), matching symbols and company names without external dictionaries.
-
-### D. Native iOS Scene-Based Lifecycle & OTA Integration (iOS SDK Compatibility)
+### B. Native iOS Scene-Based Lifecycle & OTA Integration (iOS SDK Compatibility)
 *   **Architecture**: Conforms to Apple's modern `UIScene` lifecycle required by recent iOS SDKs.
 *   **Scene Delegation**: [SceneDelegate.swift](file:///Users/akashsharma/Documents/Gainbase/ios/Gainbase/SceneDelegate.swift) manages the `UIWindow` and boots React Native via `appDelegate.reactNativeFactory.startReactNative`, handling scene connections, universal links, and deep link URL events.
 *   **App Delegation & OTA Startup**: [AppDelegate.swift](file:///Users/akashsharma/Documents/Gainbase/ios/Gainbase/AppDelegate.swift) initializes `ExpoReactNativeFactory` using the standard Expo SDK 52 delegate structure (`ReactNativeDelegate.bundleURL()` points cleanly to `main.jsbundle` in Release mode). The internal `ExpoUpdatesReactDelegateHandler` automatically handles the background update checks and replaces the root view whenever a new OTA bundle is ready.
