@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — Gainbase Offline</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #000000;
+      color: #FFFFFF;
+      line-height: 1.65;
+      padding: 40px 20px 72px;
+    }
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #00C9A7;
+      background: rgba(0, 201, 167, 0.14);
+      border: 1px solid rgba(0, 201, 167, 0.3);
+      padding: 4px 12px;
+      border-radius: 99px;
+      margin-bottom: 14px;
+    }
+    h1 {
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      margin-bottom: 6px;
+    }
+    .updated {
+      font-size: 13px;
+      color: #8E8E93;
+      margin-bottom: 28px;
+    }
+    .card {
+      background: #1C1C1E;
+      border: 1px solid #2C2C2E;
+      border-radius: 16px;
+      padding: 22px 24px;
+      margin-bottom: 16px;
+    }
+    h2 {
+      font-size: 17px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: #FFFFFF;
+    }
+    p, li {
+      font-size: 14.5px;
+      color: #D1D1D6;
+    }
+    ul {
+      padding-left: 20px;
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    a {
+      color: #00C9A7;
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <span class="badge">100% Offline • On-Device Storage</span>
+    <h1>Privacy Policy</h1>
+    <p class="updated">Gainbase Offline (Money Manager) • Effective Date: December 14, 2026</p>
+
+    <div class="card">
+      <h2>1. Overview</h2>
+      <p>
+        Gainbase Offline is an offline-first personal finance and money management application developed by Akash Sharma.
+        Your privacy is fundamental to how the app is built: we do not require user accounts, we do not operate backend servers to store your financial records, and we do not sell or share your personal data.
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>2. Data Stored Locally on Your Device</h2>
+      <p>
+        All financial data you enter into Gainbase Offline is stored exclusively on your device using local storage (AsyncStorage) and local app files:
+      </p>
+      <ul>
+        <li>Accounts, balances, and credit card limits</li>
+        <li>Income, expense, and transfer transactions</li>
+        <li>Loans, EMI schedules, subscriptions, and monthly budgets</li>
+        <li>Profile display details (name, email, phone, avatar) and app preferences (theme, privacy mode, currency symbol)</li>
+      </ul>
+      <p style="margin-top: 10px;">
+        Because all data remains on your device, uninstalling the app or clearing app storage will permanently delete your local data unless you have exported an Excel/JSON backup yourself.
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>3. No Analytics, Ads, or Cloud Tracking</h2>
+      <p>
+        Gainbase Offline does not include third-party advertising SDKs, behavioral analytics trackers, or cloud synchronization services.
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>4. Optional AI Assistant (User-Provided API Key)</h2>
+      <p>
+        Gainbase Offline includes an optional AI Chat feature that is disabled by default. If you choose to enter your own Google Gemini Developer API key in AI Settings, your chat prompts and relevant ledger context are sent directly from your device to Google's Gemini API to generate responses, subject to
+        <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google's Privacy Policy</a>.
+        Gainbase does not intercept, log, or store these requests on any server.
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>5. File Exports &amp; Device Permissions</h2>
+      <p>
+        When you choose to export or import Excel (<code>.xlsx</code>) backups or select a profile photo, the app accesses only the files or images you explicitly select, using standard OS file/media pickers and share sheets.
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>6. Children's Privacy</h2>
+      <p>
+        Gainbase Offline is intended for general audiences (18+) and does not knowingly collect personal information from children.
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>7. Changes &amp; Contact</h2>
+      <p>
+        We may update this Privacy Policy from time to time. Updates will be posted on this page with a revised effective date.
+        For questions or support, please open an issue at
+        <a href="https://github.com/AkashSharma19/Gainbase-Offline/issues" target="_blank" rel="noopener noreferrer">github.com/AkashSharma19/Gainbase-Offline</a>.
+      </p>
+    </div>
+  </div>
+</body>
+</html>
