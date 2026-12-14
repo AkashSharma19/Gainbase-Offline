@@ -18,7 +18,7 @@ Welcome to the **Gainbase** Project Wiki. This document serves as the comprehens
 
 ## 1. Overview & Architecture
 
-**Gainbase** is an offline-first iOS & Android personal finance and cash-flow management application built using **React Native** (0.88.0) and **Expo** (~58.0.19) with **Expo Router** file-based navigation. It combines account/net-worth tracking, daily expense & income logging, loan & EMI amortization, recurring subscription tracking, monthly budgeting, AI financial assistance, Excel import/export, and Over-The-Air (OTA) continuous deployment.
+**Gainbase** is an offline-first iOS & Android personal finance and cash-flow management application built using **React Native** (0.88.0) and **Expo** (~58.0.19) with **Expo Router** file-based navigation. It combines account/net-worth tracking, daily expense & income logging, loan & EMI amortization, recurring subscription tracking, monthly budgeting, Excel import/export, and Over-The-Air (OTA) continuous deployment.
 
 ### High-Level Architecture Diagram
 ```mermaid
@@ -26,9 +26,8 @@ graph TD
     AppRouter["Expo Router (app/)"] --> HomeScreen["AppHomeScreen (app/(tabs)/index.tsx)"]
     HomeScreen --> MoneyDashboard["MoneyDashboard (components/MoneyDashboard.tsx)"]
     
-    subgraph Zustand Stores (AsyncStorage Persisted)
+    subgraph Zustand Store (AsyncStorage Persisted)
         MoneyStore["useMoneyStore (store/)"]
-        AiStore["useAiStore (store/)"]
     end
     
     MoneyDashboard -.->|Reads state & preferences| MoneyStore
@@ -53,7 +52,7 @@ Here is the functional map of the directory tree and key files:
 | `constants/` | Constant configurations (colors, APIs, dimensions). | `Colors.ts` (light/dark themes), `folderTheme.ts` (Shared folder color palettes, dynamic HSL-to-hex pastel generator, icon keyword matchers, and SVG path generators for interlocking ribbon cards, ticket hero cards, and folder details dossier cards), `Category3DIcons.ts` (Comprehensive 3D icons catalog with expanded streaming, music, gaming, tech, and subscription icons [Target, Rocket, Star, Crown, Shield, Fire, Coin, Investments], fuzzy keyword matcher `findBest3DIconForText`, and auto-suggestions), `Api.ts` (API configuration endpoints). |
 | `hooks/` | Business-logic custom hooks. | `useInsights.ts` (investment flags: buy, sell/hold, observe). |
 | `lib/` | Core business logic, mathematical engines, parsers, and financial algorithms. | `finance.ts` (Next loan due date calculation, cycle advancement/step-back, `getEffectiveSubscriptionNextPaymentDate` reconciling `nextPaymentDate` against `subscriptionPayments`, and `getEffectiveLoanOutstanding` reconciling loan principal against logged `emiPayments` principal portions), `xirr.ts` (Bisection/Newton-Raphson XIRR calculator), `analyticsHelper.ts` (Aggregation & benchmarking engine), `taxCalculator.ts` (Capital gains tax engine), `geminiHelper.ts` (Gemini API bridge & system prompts), `csvImporter.ts` (Tradebook CSV ingestion engine). |
-| `store/` | Zustand state management with storage persistence. | `useMoneyStore.ts` (accounts, moneyTransactions, loans, emiPayments, budgets, subscriptions, subscriptionPayments, categories, user profile, theme, privacy/currency preferences, and sync metadata), `useAiStore.ts` (Gemini chat messages with `ChatAction` ledger commands). |
+| `store/` | Zustand state management with storage persistence. | `useMoneyStore.ts` (accounts, moneyTransactions, loans, emiPayments, budgets, subscriptions, subscriptionPayments, categories, user profile, theme, and privacy/currency preferences). |
 | `tasks/` | Background automation tasks. | `backgroundFetch.ts` (registers periodic data backup jobs). |
 | `types/` | TypeScript interface definitions. | `index.ts` (portfolio types), `money.ts` (money manager types). |
 | `utils/` | Utility helpers & sync engine. | `formatters.ts` (Universal Indian numbering system `en-IN` amount formatting, live input comma masking, calculator expression parsing, and currency helpers), `syncEngine.ts` (Two-way incremental sync between local store and Supabase). |
