@@ -61,7 +61,7 @@
       "policy": "appVersion"
     },
     "updates": {
-      "url": "https://u.expo.dev/21dd3f85-abe7-46ce-b0d1-a2005aa80148",
+      "url": "https://u.expo.dev/f6ac740a-8f64-41d0-96bf-89b2943725ae",
       "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 0
     },
@@ -83,7 +83,7 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "21dd3f85-abe7-46ce-b0d1-a2005aa80148"
+        "projectId": "f6ac740a-8f64-41d0-96bf-89b2943725ae"
       }
     },
     "owner": "sharmaakash4299"
